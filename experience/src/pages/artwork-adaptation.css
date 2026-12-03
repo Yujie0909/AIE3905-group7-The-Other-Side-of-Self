@@ -1,0 +1,74 @@
+/* Replacement artwork: quiet warm silver ink, local controls, no scene masks. */
+:is(main.page01-stage,main.static-stage):not(.static-page-07){
+ --scene-ink:#f5f1ee;--scene-copy:#e0d9e2;--scene-line:rgba(230,207,224,.48);--scene-glass:rgba(46,36,48,.42);
+ color:var(--scene-ink);background:#242126;
+}
+main.page01-stage{--scene-copy:#e8dde5}
+main.static-page-02{--scene-copy:#dcd7e3}
+main.static-page-03{--scene-copy:#ece2e8}
+main.static-page-04{--scene-copy:#e4dce5}
+main.static-page-05{--scene-copy:#e4dce2}
+main.static-page-06{--scene-copy:#e5dce3}
+:is(main.page01-stage,main.static-stage):not(.static-page-07) :is(.page01-title,.static-title){color:var(--scene-ink);text-shadow:0 1px 3px #19131ddd,0 2px 12px #19131d55}
+:is(main.page01-stage,main.static-stage):not(.static-page-07) :is(.page01-copy,.static-copy,.page01-subtitle,.static-note,.static-exit,.static-mic-caption,.journey-step-label){color:var(--scene-copy);text-shadow:0 1px 3px #17121bdd}
+:is(main.page01-stage,main.static-stage):not(.static-page-07) :is(.static-pill,.page01-start,.daily-topic-grid button){color:var(--scene-ink);background:var(--scene-glass);border-color:var(--scene-line);box-shadow:0 4px 20px #120c181f}
+:is(main.page01-stage,main.static-stage):not(.static-page-07) :is(.static-pill,.page01-start,.daily-topic-grid button):hover{background:rgba(109,77,101,.5);border-color:#edd4e3}
+main.static-stage .daily-topic-grid button[aria-pressed=true]{background:#715568bb;color:#fff1f4;border-color:#efc9e0}
+main.static-stage .static-entry{background:rgba(29,25,34,.62);border-color:var(--scene-line);color:var(--scene-ink)}
+main.static-stage .static-entry :is(textarea,button){color:var(--scene-ink)}
+main.static-stage .static-entry textarea::placeholder{color:#d3c7d6;opacity:1}
+main.static-stage .static-voice .mic{background:rgba(40,31,43,.46);color:#f5e5ee;border-color:#e2c3d877}
+main.static-stage .static-wave>i{background:#d1b8cf}
+main.static-stage .voice-input>small[role=status]{color:#f5e6ef;text-shadow:0 1px 3px #161019}
+:is(main.page01-stage,main.static-stage) :is(button,textarea,input):focus-visible{outline-color:#e5bed7}
+:is(main.page01-stage,main.static-stage):not(.static-page-07) [aria-current=step] .journey-step-label{color:#fff0f7}
+:is(main.page01-stage,main.static-stage):not(.static-page-07) [aria-current=step] .journey-dot{background:#e8c5da;border-color:#e8c5da;box-shadow:0 0 0 3px #e8c5da22}
+/* Preserve bounded glass dialogs; white ink needs a darker glass tint here. */
+main.static-stage :is(.glass-dialog,.ideal-static-adjustment){background:rgba(40,31,45,.84);border-color:#e4ccd94d;color:#f5f1ee;box-shadow:0 18px 48px #100a1c30}
+main.static-stage :is(.glass-dialog,.ideal-static-adjustment) :is(p,small,.field-caption,.text-input>span,.text-input>small,button,.chips button,textarea){color:#f5f1ee;text-shadow:none}
+main.static-stage .glass-dialog .chips button[aria-pressed=true]{background:#80617a99;border-color:#e8c5da;color:#fff2f8}
+main.static-stage .glass-dialog :is(button,.chips button){border-color:#e2c3d866;background:#ece0f20d}
+main.static-stage .ideal-static-adjustment textarea{background:#211a2a66;border-color:#dfc3db66}
+main.static-stage .evolution-static-player>button{background:#44364688;color:#f5e8f0;border-color:#dfc3db66}
+main.static-stage .evolution-static-player time{color:#e8dfe9}
+/* Page 02: only the artwork supplies the visible microphone. The live button
+   remains focusable, owns permission/recognition events, and outlines real state. */
+.artwork-microphone{position:absolute;z-index:2;pointer-events:none}
+.artwork-microphone .static-voice,.artwork-microphone .voice-input{width:100%!important;height:100%!important;min-height:0!important;margin:0}
+main.static-page-02 .artwork-microphone .mic{width:100%!important;height:100%!important;background:transparent;border:1px solid transparent;box-shadow:none;min-width:44px;min-height:44px}
+.artwork-microphone .mic>svg{visibility:hidden}
+.artwork-microphone .mic:hover,.artwork-microphone .mic[aria-pressed=true]{border-color:#f5c9e0!important;box-shadow:0 0 15px #f0b9d344!important;background:#e8c5da12!important}
+.artwork-microphone .static-mic-caption{position:absolute;top:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;margin-top:6px}
+main.static-page-02 .artwork-microphone .voice-input>small[role=status]{width:min(78vw,440px);left:50%;transform:translateX(-50%);top:calc(100% + 6px);background:none}
+.artwork-microphone:has(.voice-input[data-notice=true]) .static-mic-caption{visibility:hidden}
+main.static-page-02 .dream-capture{top:84%;left:28%;width:44%;margin:0}
+main.static-page-02 .dream-capture>.static-entry{margin-top:0}
+/* 06 uses a spatially linked quiet region rather than printing over shard faces. */
+main.static-page-06 .mirror-inscription{position:absolute;inset:auto;transform:none;pointer-events:auto;background:none;color:#efe2eb;mix-blend-mode:normal;text-shadow:0 1px 3px #1c1625b3}
+.mirror-message-scroll{width:100%;height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#d3b6cc66 transparent;font-family:var(--experience-font);font-size:clamp(16px,1.3vw,25px);line-height:1.9;letter-spacing:.02em;text-align:left;overflow-wrap:anywhere;padding:4px}
+.mirror-message-scroll p{font:inherit;white-space:normal;margin:0 0 .55em}
+.mirror-inscription[data-length=medium] .mirror-message-scroll{font-size:clamp(15px,1.15vw,22px);line-height:1.8}
+.mirror-inscription[data-length=long] .mirror-message-scroll{font-size:clamp(15px,1.05vw,20px);line-height:1.8}
+@media(min-width:1024px){
+ main.page01-stage .page01-title{left:8%;top:14%}
+ main.page01-stage .page01-subtitle{left:8.2%;top:36%}
+ main.page01-stage .page01-copy{left:8.2%;top:44%;width:38%}
+ main.page01-stage .page01-start{left:8.2%;top:70%}
+ main.static-page-03 .static-title{left:7%;top:7%}
+ main.static-page-03 .static-copy{left:7.2%;top:18%;width:42%}
+ main.static-page-03 .ideal-static-actions{left:7.2%;top:34%}
+ main.static-page-03 .ideal-static-adjustment{left:7.2%;top:51%}
+ main.static-page-04 .static-copy{width:42%}
+ main.static-page-06 .static-title{top:9%}
+ main.static-page-06 .static-copy{top:20%;width:34%}
+ main.static-page-06 .reflection-static-voice{left:7.2%;top:53%;width:22%}
+ main.static-page-06 .reflection-static-entry{width:34%}
+}
+@media(max-width:1023px){
+ main.static-page-02{--scene-position:50% 50%}
+ main.static-page-02 .dream-capture{position:absolute;top:auto;bottom:9%;left:var(--scene-pad);width:calc(100% - 2 * var(--scene-pad));margin:0}
+ main.static-page-06 .mirror-inscription{left:36%!important;top:36%!important;width:58%!important;height:20%!important}
+ main.static-page-06 .mirror-message-scroll{font-size:15px;line-height:1.8}
+}
+/* Notices sit above the artwork control, away from the input and journey rail. */
+main.static-page-02 .artwork-microphone .voice-input>small[role=status]{top:auto;bottom:calc(100% + 12px)}
