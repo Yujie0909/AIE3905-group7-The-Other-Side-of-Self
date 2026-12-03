@@ -1,5 +1,6 @@
 import {fail} from './errors.mjs';
 import {validateResult} from '../shared/contracts.ts';
+import {worldDirection,editDirection} from './scene-direction.mjs';
 import {rules,prompts} from '../shared/ai-prompts.ts';
 export const models={text:'deepseek-v4-flash-0731',image:'gemini-nano-banana-2.1'};
 export function configuration(env){
@@ -54,7 +55,7 @@ export function normalizePlanShape(v){
 
 export function yunzhu(env,transport=fetch){
  async function post(kind,body,signal){
-  if(!env.YUNZHU_API_KEY)fail(503,'provider_not_configured');const urls=configuration(env),c=new AbortController(),abort=()=>c.abort(),timer=setTimeout(abort,kind==='text'?30000:100000);signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
+  if(!env.YUNZHU_API_KEY)fail(503,'provider_not_configured');const urls=configuration(env),c=new AbortController(),abort=()=>c.abort(),timer=setTimeout(abort,kind==='text'?45000:100000);signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
   try{let r;try{r=await transport(urls[kind],{method:'POST',redirect:'error',headers:{Authorization:`Bearer ${env.YUNZHU_API_KEY}`,'Content-Type':'application/json'},body:JSON.stringify(body),signal:c.signal})}catch{fail(504,'provider_outcome_unknown')}
    if(!r.ok){await r.body?.cancel();fail(r.status===429?429:502,r.status===401?'provider_authentication_failed':r.status===403?'provider_access_denied':r.status===402?'provider_insufficient_balance':r.status===429?'provider_rate_limited':r.status>=500?'provider_outcome_unknown':'provider_request_rejected')}
    return await boundedJson(r);
@@ -65,8 +66,8 @@ export function yunzhu(env,transport=fetch){
   let value;try{value=JSON.parse(r.choices[0].message.content)}catch{fail(502,'invalid_model_json')}return value;
  }
  return {
-  async plan(input,signal){try{return validateResult('ideal',normalizePlanShape(await json(prompts.ideal+' 严格遵守此JSON类型模板(其中string代表一个字符串，不要按字面返回string)：'+JSON.stringify(planShape)+' visual中的objects也必须是字符串。数组最多12项，questions最多2项，explicitFacts至少1项；每条数组文本最多300字。不要嵌套额外的result或data外壳。',input,signal)))}catch(e){if(e.status)throw e;console.warn(JSON.stringify({event:'model_schema_rejected',task:'ideal',reason:e.message==='Invalid list'?'list_type_or_limit':'field_type_or_limit'}));fail(502,'invalid_model_schema')}},
-  async editPlan(input,signal){const r=await json('根据理想与日常，返回{instruction:string,revisedWorldSpec:原ideal计划同结构对象}。revisedWorldSpec必须完整符合如下JSON类型模板：'+JSON.stringify(planShape)+'。visual字段全部为字符串；数组最多12项，questions最多2项，explicitFacts至少1项。仅温柔加入真实日常细节，保持原空间、主体、构图、光影。不得把习惯视为负面，也不得推断隐私。instruction必须明确要求编辑参考图而不是重画。',input,signal);if(typeof r.instruction!=='string'||!r.instruction.trim()||r.instruction.length>5000)fail(502,'invalid_model_schema');let spec;try{spec=validateResult('ideal',normalizePlanShape(r.revisedWorldSpec))}catch{fail(502,'invalid_model_schema')}return {instruction:r.instruction,revisedWorldSpec:spec}},
+  async plan(input,signal){try{return validateResult('ideal',normalizePlanShape(await json(prompts.ideal+' '+worldDirection+' 对临湖自由画家输入，可规划左侧舒适休息区、右侧画架工具、大窗湖景及通透自然光；仅在真实意图匹配时使用此构图，其他输入自行规划。严格遵守此JSON类型模板(其中string代表一个字符串，不要按字面返回string)：'+JSON.stringify(planShape)+' visual中的objects也必须是字符串。数组最多12项，questions最多2项，explicitFacts至少1项；每条数组文本最多300字。不要嵌套额外的result或data外壳。',input,signal)))}catch(e){if(e.status)throw e;console.warn(JSON.stringify({event:'model_schema_rejected',task:'ideal',reason:e.message==='Invalid list'?'list_type_or_limit':'field_type_or_limit'}));fail(502,'invalid_model_schema')}},
+  async editPlan(input,signal){const r=await json(editDirection+' 根据理想与日常，返回{instruction:string,revisedWorldSpec:原ideal计划同结构对象}。revisedWorldSpec必须完整符合如下JSON类型模板：'+JSON.stringify(planShape)+'。visual字段全部为字符串；数组最多12项，questions最多2项，explicitFacts至少1项。仅温柔加入真实日常细节，保持原空间、主体、构图、光影。不得把习惯视为负面，也不得推断隐私。instruction必须明确要求编辑参考图而不是重画。',input,signal);if(typeof r.instruction!=='string'||!r.instruction.trim()||r.instruction.length>5000)fail(502,'invalid_model_schema');let spec;try{spec=validateResult('ideal',normalizePlanShape(r.revisedWorldSpec))}catch{fail(502,'invalid_model_schema')}return {instruction:r.instruction,revisedWorldSpec:spec}},
   async reflection(input,signal){const r=await json(prompts.reflection+' response须为80至150个汉字的正文，无标题、诊断或分析过程。',input,signal);let v;try{v=validateResult('reflection',r)}catch{fail(502,'invalid_model_schema')}return v.response},
   async image(prompt,reference,signal){const parts=[{text:prompt+'\n不要文字、水印、网页界面。'}];if(reference)parts.push({inlineData:{mimeType:reference.mime,data:reference.bytes.toString('base64')}});
    const r=await post('image',{contents:[{role:'user',parts}],generationConfig:{responseModalities:['TEXT','IMAGE'],imageConfig:{aspectRatio:'16:9',imageSize:'1K'}}},signal);

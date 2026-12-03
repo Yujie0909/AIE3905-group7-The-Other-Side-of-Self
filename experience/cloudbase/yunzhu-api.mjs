@@ -6,6 +6,7 @@ import {yunzhu,configuration} from './yunzhu.mjs';
 import {exhibitionStore} from './exhibition-store.mjs';
 import {privateStorage} from './private-storage.mjs';
 import {databaseConfiguration} from './rdb-http.mjs';
+import {worldImagePrompt,editedImagePrompt,styleVersion} from './scene-direction.mjs';
 import {previewReflection,hash} from './reflection-safety.mjs';
 const equal=(a,b)=>{const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y)};
 const id=v=>{if(typeof v!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v))fail(400,'invalid_id');return v};
@@ -54,11 +55,13 @@ export function createYunzhuApi(env=process.env,{rpc,ai=yunzhu(env),storage=priv
     if(kind==='reflection')result={sessionId:v.id,requestId:rid,status:'complete',text:await ai.reflection({ideal:input.idealInput,daily:input.realityInput,worldSpec:input.worldSpec,revisedWorldSpec:input.revisedWorldSpec},controller.signal)};
     else{
      const plan=kind==='world'?await ai.plan({ideal:input.idealInput,confirmed:true},controller.signal):await ai.editPlan({...input,worldSpec:reference.worldSpec},controller.signal);
-     phase='image';const image=await ai.image(kind==='world'?plan.prompt:plan.instruction,kind==='edit'?await storage.read(reference):null,controller.signal);
-     phase='storage';preparedAsset={fileId:`${v.id}/${rid}.${{'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[image.mime]}`,mime:image.mime};await store('asset_prepare',{sessionId:v.id,requestId:rid,asset:preparedAsset});const asset=await storage.put(v.id,rid,image);result={...asset,sessionId:v.id,imageId:rid,requestId:rid,status:'complete',imageUrl:`${prefix}/api/images/${rid}`,requiresAuthorization:true,expiresAt:v.exp,...(kind==='world'?{worldSpec:plan}:{referenceImageId:input.referenceImageId,revisedWorldSpec:plan.revisedWorldSpec,worldSpec:plan.revisedWorldSpec})};
+     phase='image';const image=await ai.image(kind==='world'?worldImagePrompt(input.idealInput,plan):editedImagePrompt(input.idealInput,input.realityInput,reference.worldSpec,plan),kind==='edit'?await storage.read(reference):null,controller.signal);
+     phase='storage';preparedAsset={fileId:`${v.id}/${rid}.${{'image/png':'png','image/jpeg':'jpg','image/webp':'webp'}[image.mime]}`,mime:image.mime};await store('asset_prepare',{sessionId:v.id,requestId:rid,asset:preparedAsset});const asset=await storage.put(v.id,rid,image);result={...asset,imagePromptVersion:styleVersion,sessionId:v.id,imageId:rid,requestId:rid,status:'complete',imageUrl:`${prefix}/api/images/${rid}`,requiresAuthorization:true,expiresAt:v.exp,...(kind==='world'?{worldSpec:plan}:{referenceImageId:input.referenceImageId,revisedWorldSpec:plan.revisedWorldSpec,worldSpec:plan.revisedWorldSpec})};
     }
     await store('finish',{sessionId:v.id,requestId:rid,status:'complete',result});return send(outward(result));
-   }catch(e){try{await store('finish',{sessionId:v.id,requestId:rid,status:phase==='text'&&['invalid_model_schema','invalid_model_json','provider_authentication_failed','provider_access_denied','provider_insufficient_balance','provider_request_rejected'].includes(e.code)?'failed':'unknown',result:{...preparedAsset,error:e.code||'backend_unavailable',phase}})}catch{/* reservation remains durable: never retry a possibly billed operation automatically */}throw e}
+   // A terminated text stage can never issue the image call; retain its paid
+   // reservation and replay lock, but do not keep a nonexistent image in flight.
+   }catch(e){try{await store('finish',{sessionId:v.id,requestId:rid,status:phase==='text'?'failed':'unknown',result:{...preparedAsset,error:e.code||'backend_unavailable',phase,billingUnknown:e.code==='provider_outcome_unknown'}})}catch{/* reservation remains durable: never retry a possibly billed operation automatically */}throw e}
   }catch(e){send({error:e instanceof Failure?e.code:'backend_unavailable'},e instanceof Failure?e.status:503)}finally{active.delete(controller)}
  });
  server.maxConnections=64;server.headersTimeout=10000;server.requestTimeout=15000;server.keepAliveTimeout=5000;

@@ -669,3 +669,13 @@ Mac最少操作见experience/docs/AI-FRONTEND.md：正式站刷新→首次语�
 真实测试使用独立私人账本，不覆盖历史验证数据：world 200/43918ms，edit 200/43016ms，reflection 200/8030ms/141字；标准三任务、三次文字与两次图片，没有付费重试。两张本轮真实JPEG与真实寄语已在Chromium渲染验证，全屏截图在experience/artifacts/fullscreen-real；其他mock截图使用历史真实素材，二者不可混淆。真实API使用开启代理且校验证书的Node请求；渲染使用TLS验证HTTP客户端传递真实图片，保留原Chromium代理证书限制，不能声称原生直连证书问题已解决。未上传测试感想、未改公开词云审核规则。AI_DAILY_MAX=120、AI_MAX_CONCURRENT=1未变；使用记录不清空。发布前回滚标签backup/before-fullscreen-main-20261203与-pages已推送，主分支与Pages最终SHA以实际发布记录为准。
 
 实际历史失败的脱敏数据库证据：22:42的edit为failed，error=invalid_model_schema，phase=text。编辑规划此前未使用理想规划已有的精确结构模板/等价类型规范化，现复用两者；仍拒绝无效结构，不伪造场景、不付费重试。该补充本地mock回归通过，后端测试共9项。真实三任务账本各请求只发送一次；查询时当日paid计数为9，剩111（本轮三任务以独立账本为准，不能把日总数增量全部归于本轮测试）。已验证主动跳过后可手动查询原任务，但跳过前的迟到响应不能覆盖skipped状态。
+
+## 18. 第三/五页写实风格与连续性强化
+
+本轮授权修改部署并最多一组真实完整体验，禁止追加付费重试。增加scene-direction.mjs固定英文风格规范与最终图片Prompt构建器；文本规划与图片请求都实际使用，不改前端、模型、每日120/并发1。用户决定场景，固定风格不默认强加湖/画室/咖啡/书/唱片。城市建筑师夜景+晨跑/拼模型的第二组mock覆盖图片传输与真实参考字节（非第二组真实生图）。原始两张图仅以内嵌形式可见，工作区无原PNG可保存：当前长期保存的是提炼的文字规范，不宣称原图资产已落盘或多图输入已验证。
+
+真实账本/workspace/.private/style-live-ledger.json：world200/31279ms，生成了本轮新写实图片，imagePromptVersion=cinematic-lived-world-v1；edit504/31293ms，原任务查询phase=text/provider_outcome_unknown，没有发出编辑图片请求。已停止付费序列，未执行寄语，未付费重试。本轮尝试2任务（world文字+图片、edit文字超时；可能计费不退款），每日计数保留11。没有本轮新的第五页编辑结果，不能把历史编辑图或原图冒充成功。
+
+发现规划超时会把从未启动的图片任务永久占为unknown：现只对已经终止的text阶段记failed，保留计数、幂等和billingUnknown；后续图片阶段未知保护不变。文本30秒调整45秒，图片100/函数180秒不变。仅将本轮已确认的合成测试edit记录条件更新failed（会话+请求ID+phase=text+unknown+error精确匹配），未删除、重置任何用量或用户数据；没有重发它。后端11测试通过，含预算不退/同ID不能重发/不占未启动图片名额。四桌面七页与编辑失败、断网、跳过迟到回归通过；客户端未改。
+
+本轮真实第三页/第五页明确标记原图降级的浏览器截图：experience/artifacts/style-real；page03-before-after为上轮真实A与本轮真实A并排，不是本轮A/B。page03-actual-prompt.txt重建确定性实际发送的A提示词；page05-template-only.txt只是模板，本轮未发送图片编辑Prompt。不能声称已完成第五页新风格/连续性真实验收。CloudBase code-only更新保持所有变量；正式Pages仍需按本轮执行结果确认，回滚标签before-style-main/pages-20261204已保留。

@@ -84,3 +84,9 @@ ZIP：`experience/artifacts/cloudbase/flow-space-api-yunzhu.zip`。`npm run depl
 `POST /api/reflection/generate` 的 `editedImageId` 现在可省略：仍须提供属于该会话、已成功完成的 `worldImageId`，服务端从数据库读取原始场景。提供编辑ID时仍严格校验图片归属及原图关联。省略并不代表编辑成功；前端必须标明未完成融合。授权、原子额度预约、每会话一次及幂等约束不变。编辑结果未知仍只通过原requestId查询，不重新生成。
 
 编辑规划复用严格ideal字段模板与等价描述类型规范化；仍需通过相同结构校验，失败不自动重试付费请求。
+
+### 固定视觉风格与用户场景连续性
+
+`scene-direction.mjs` 保存用户两张内嵌参考图的版本化文字视觉规范（cinematic-lived-world-v1）。当前没有可读取的原始参考PNG文件；公开模型文档未确认多图参考，不假装已上传参考图二进制。使用已验证的单主图模式：第三页采用参考1提炼的写实风格，用户/结构化计划决定地点；第五页必须上传本会话实际原图，参考2的生活化风格仅作为文本约束，新增物件须符合实际习惯。图片结果记录imagePromptVersion。
+
+最终图片提示词在worldImagePrompt/editedImagePrompt构建，直接用于ai.image，不仅用于文本规划。规划请求采用相同方向与严格结构模板。文本等待上限45秒，图片100秒，云函数原180秒保持不变。已终止的文本规划不可能再启动图片请求：记failed但保留每日消耗、会话一次和原ID防重，billingUnknown仍保留；图片/存储阶段未知仍记unknown且保留并发保护。
