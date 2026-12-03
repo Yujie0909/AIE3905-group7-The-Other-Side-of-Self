@@ -3,7 +3,10 @@
 BEGIN;
 CREATE TABLE IF NOT EXISTS public.flow_exhibition_sessions(id uuid PRIMARY KEY,expires_at timestamptz NOT NULL);
 CREATE TABLE IF NOT EXISTS public.flow_exhibition_jobs(id uuid PRIMARY KEY,session_id uuid NOT NULL REFERENCES public.flow_exhibition_sessions(id),kind text NOT NULL CHECK(kind IN('world','edit','reflection')),body_hash text NOT NULL,status text NOT NULL CHECK(status IN('pending','complete','unknown')),result jsonb,created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(session_id,kind));
+ALTER TABLE public.flow_exhibition_jobs DROP CONSTRAINT IF EXISTS flow_exhibition_jobs_status_check;
+ALTER TABLE public.flow_exhibition_jobs ADD CONSTRAINT flow_exhibition_jobs_status_check CHECK(status IN ('pending','complete','unknown','failed'));
 CREATE TABLE IF NOT EXISTS public.flow_public_reflections(id uuid PRIMARY KEY,body_hash text NOT NULL,text text NOT NULL CHECK(char_length(text) BETWEEN 1 AND 500),keywords jsonb NOT NULL,consent boolean NOT NULL CHECK(consent),status text NOT NULL DEFAULT 'pending' CHECK(status IN('pending','published','hidden')),created_at timestamptz NOT NULL DEFAULT now());
+ALTER TABLE public.flow_public_reflections ADD COLUMN IF NOT EXISTS is_test boolean NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS flow_public_reflections_page ON public.flow_public_reflections(status,created_at DESC,id);
 CREATE TABLE IF NOT EXISTS public.flow_exhibition_cleanup(file_id text PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS public.flow_exhibition_uncertain(id uuid PRIMARY KEY,created_at timestamptz NOT NULL DEFAULT now());
@@ -17,14 +20,14 @@ BEGIN
  PERFORM pg_advisory_xact_lock(792613041);
  IF p_operation='session' THEN
   PERFORM public.flow_backend_rpc('quota',jsonb_build_object('buckets',jsonb_build_array(jsonb_build_array('exhibition-session:'||to_char(t AT TIME ZONE 'UTC','YYYY-MM-DD'),100,extract(epoch FROM (t+interval '1 day'))::bigint*1000))));
-  INSERT INTO public.flow_exhibition_sessions VALUES((p_payload->>'id')::uuid,t+interval '1 hour');RETURN jsonb_build_object('ok',true);
+  INSERT INTO public.flow_exhibition_sessions VALUES((p_payload->>'id')::uuid,t+interval '24 hours');RETURN jsonb_build_object('ok',true);
  END IF;
  IF p_operation='auth_limit' THEN
   PERFORM public.flow_backend_rpc('quota',jsonb_build_object('buckets',jsonb_build_array(jsonb_build_array('exhibition-auth:'||floor(extract(epoch FROM t)/60)::text,30,extract(epoch FROM(t+interval '2 minutes'))::bigint*1000))));RETURN jsonb_build_object('ok',true);
  END IF;
- IF p_operation='public' THEN
+ IF p_operation IN('public','public_test') THEN
   PERFORM public.flow_backend_rpc('quota',jsonb_build_object('buckets',jsonb_build_array(jsonb_build_array('exhibition-public:'||floor(extract(epoch FROM t)/60)::text,120,extract(epoch FROM(t+interval '2 minutes'))::bigint*1000))));
-  RETURN jsonb_build_object('reflections',(SELECT coalesce(jsonb_agg(z),'[]'::jsonb) FROM (SELECT id,text,keywords,created_at FROM public.flow_public_reflections WHERE status='published' ORDER BY created_at DESC,id LIMIT 20 OFFSET least(1000,greatest(0,coalesce((p_payload->>'offset')::int,0))))z),'words',(SELECT coalesce(jsonb_agg(z),'[]'::jsonb) FROM (SELECT word,sum(frequency)::int AS frequency FROM (SELECT value#>>'{}' AS word,1 AS frequency FROM public.flow_public_reflections r CROSS JOIN LATERAL jsonb_array_elements(r.keywords) WHERE r.status='published' UNION ALL SELECT word,frequency FROM public.flow_wordcloud_words)q GROUP BY word ORDER BY sum(frequency) DESC,word LIMIT 18)z));
+  RETURN jsonb_build_object('reflections',(SELECT coalesce(jsonb_agg(z),'[]'::jsonb) FROM (SELECT id,text,keywords,created_at FROM public.flow_public_reflections WHERE status='published' AND is_test=(p_operation='public_test') ORDER BY created_at DESC,id LIMIT 20 OFFSET least(1000,greatest(0,coalesce((p_payload->>'offset')::int,0))))z),'words',(SELECT coalesce(jsonb_agg(z),'[]'::jsonb) FROM (SELECT word,sum(frequency)::int AS frequency FROM (SELECT value#>>'{}' AS word,1 AS frequency FROM public.flow_public_reflections r CROSS JOIN LATERAL jsonb_array_elements(r.keywords) WHERE r.status='published' AND r.is_test=(p_operation='public_test') UNION ALL SELECT word,frequency FROM public.flow_wordcloud_words WHERE p_operation='public')q GROUP BY word ORDER BY sum(frequency) DESC,word LIMIT 18)z));
  END IF;
  IF p_operation='cleanup' THEN
   INSERT INTO public.flow_exhibition_cleanup SELECT result->>'fileId' FROM public.flow_exhibition_jobs WHERE session_id IN(SELECT id FROM public.flow_exhibition_sessions WHERE expires_at<t) AND result->>'fileId' IS NOT NULL ON CONFLICT DO NOTHING;
@@ -54,7 +57,7 @@ BEGIN
   SELECT body_hash INTO k FROM public.flow_public_reflections WHERE id=rid;
   IF FOUND THEN IF k<>h THEN RAISE EXCEPTION 'request_conflict';END IF;RETURN jsonb_build_object('saved',true,'replayed',true,'status',(SELECT status FROM public.flow_public_reflections WHERE id=rid));END IF;
   PERFORM public.flow_backend_rpc('quota',jsonb_build_object('buckets',jsonb_build_array(jsonb_build_array('exhibition-share:'||sid::text,1,extract(epoch FROM(t+interval '1 day'))::bigint*1000))));
-  INSERT INTO public.flow_public_reflections(id,body_hash,text,keywords,consent) VALUES(rid,h,p_payload->>'text',p_payload->'keywords',true);
+  INSERT INTO public.flow_public_reflections(id,body_hash,text,keywords,consent,is_test) VALUES(rid,h,p_payload->>'text',p_payload->'keywords',true,coalesce((p_payload->>'isTest')::boolean,false));
   RETURN jsonb_build_object('saved',true,'replayed',false,'status','pending');
  END IF;
  IF p_operation='reserve' THEN
@@ -69,8 +72,12 @@ BEGIN
   PERFORM public.flow_backend_rpc('quota',jsonb_build_object('buckets',jsonb_build_array(jsonb_build_array('exhibition-paid:'||to_char(t AT TIME ZONE 'UTC','YYYY-MM-DD'),cap,extract(epoch FROM(t+interval '1 day'))::bigint*1000))));
   INSERT INTO public.flow_exhibition_jobs(id,session_id,kind,body_hash,status) VALUES(rid,sid,k,h,'pending');RETURN jsonb_build_object('cached',false);
  END IF;
+ IF p_operation='asset_prepare' THEN
+  UPDATE public.flow_exhibition_jobs SET result=p_payload->'asset' WHERE id=rid AND session_id=sid AND status='pending';
+  IF NOT FOUND THEN RAISE EXCEPTION 'request_conflict';END IF;RETURN jsonb_build_object('ok',true);
+ END IF;
  IF p_operation='finish' THEN
-  IF p_payload->>'status' NOT IN('complete','unknown') OR octet_length((p_payload->'result')::text)>24000 THEN RAISE EXCEPTION 'invalid_input';END IF;
+  IF p_payload->>'status' NOT IN('complete','unknown','failed') OR octet_length((p_payload->'result')::text)>24000 THEN RAISE EXCEPTION 'invalid_input';END IF;
   UPDATE public.flow_exhibition_jobs SET status=p_payload->>'status',result=p_payload->'result' WHERE id=rid AND session_id=sid AND status='pending';
   IF NOT FOUND THEN RAISE EXCEPTION 'request_conflict';END IF;RETURN jsonb_build_object('ok',true);
  END IF;

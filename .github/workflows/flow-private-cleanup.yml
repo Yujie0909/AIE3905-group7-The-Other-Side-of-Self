@@ -1,0 +1,39 @@
+name: Flow private session cleanup
+on:
+  # Owner deferred Secrets/scheduling; keep manual maintenance only.
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: flow-private-cleanup
+  cancel-in-progress: false
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      FLOW_CLEANUP_TOKEN: ${{ secrets.FLOW_CLEANUP_TOKEN }}
+      FLOW_API: https://flow-space-d9gzw4xiiba0881b3-1524535587.ap-shanghai.app.tcloudbase.com/flow-space-api
+    steps:
+      - name: Remove expired private data only
+        shell: bash
+        run: |
+          node <<'JS'
+          const token = process.env.FLOW_CLEANUP_TOKEN;
+          if (!token || token.length < 32) throw Error('FLOW_CLEANUP_TOKEN secret is missing');
+          async function main() {
+            for (let batch = 0; batch < 4; batch++) {
+              const r = await fetch(process.env.FLOW_API + '/api/admin/cleanup', {
+                method: 'POST',
+                headers: {Authorization: 'Bearer ' + token},
+                signal: AbortSignal.timeout(120000),
+              });
+              if (!r.ok) throw Error('Cleanup HTTP ' + r.status);
+              const result = await r.json();
+              if (result.ok !== true || !Number.isInteger(result.removed)) throw Error('Invalid cleanup response');
+              console.log('Expired private objects removed:', result.removed);
+              if (result.removed < 50) return;
+            }
+            throw Error('More expired objects remain; inspect maintenance backlog');
+          }
+          main().catch(e => {console.error(e.message); process.exitCode = 1});
+          JS

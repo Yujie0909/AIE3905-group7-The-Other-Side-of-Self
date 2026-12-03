@@ -1,107 +1,80 @@
-# 云筑Hub后端接入状态与接口
+# 云筑Hub后端：已部署接口与接续信息
 
-本目录从草稿 PR #2 的 CloudBase 后端和 shared 校验复用而来；当前入口为
-`entry.mjs → yunzhu-api.mjs`。旧 DeepSeek/ARK Adapter 和旧入口实现保留可回退，
-没有导入生产前端。七页 UI、GitHub Pages 以及云端现有函数尚未因此改变。
+2026-12-03 已通过官方 CloudBase CLI 3.9.5 更新既有 HTTP 云函数；未接入生产前端，未发布 GitHub Pages。入口 `entry.mjs → yunzhu-api.mjs`。复用 PR #2 的 shared 结构校验与业务约束；旧 Adapter 保留回退，不在新入口执行。
 
-## 当前阻塞与发布前置条件
+## 实际部署与真实验证
 
-当前会话未提供 CloudBase MCP 工具；云函数类型、运行时、超时、内存、执行角色、
-桶权限、HTTP 网关期限和现有变量未能通过控制平面核实。部署包是候选版本，
-不能将本地测试通过视作上线成功。**不要直接用部署配置覆盖环境变量**。
-`cloudbaserc.json` 是 PR #2 遗留的目标配置，不代表云端实测配置；不得不经读取
-现有资源就按该文件重新创建函数或改超时/运行时。
+- 环境 `flow-space-d9gzw4xiiba0881b3`，上海；函数 `flow-space-api`，HTTP，Nodejs20.19，256MB，180秒。
+- API Base：`https://flow-space-d9gzw4xiiba0881b3-1524535587.ap-shanghai.app.tcloudbase.com/flow-space-api`。
+- health：上述地址加 `/api/health`。无付费调用，不在 health 等待数据库/模型。
+- 已有 PostgreSQL，通过官方 HTTPS RPC 与服务端 ApiKey 使用；不需要 DATABASE_URL、CA、TCP 公网地址或长期腾讯云访问密钥。
+- 在既有存储中创建私有逻辑桶 `flow-private`，不是新建物理存储服务；匿名下载拒绝，后端上传/下载/删除已实测。未改变旧桶权限。
+- 真实链路：场景规划+生图200（28.727秒），现实细节分析+真实参考图编辑200（34.573秒），寄语200（11.004秒，103字）。两张返回 JPEG 均1376×768。
+- 第一次文本JSON字段类型未通过校验，未调用图片；经用户额外授权一次文本后成功。合计实际文本4次、图片2次，无自动重试；并非只做 mock。
+- 65秒无模型探针返回200，验证网关不限于60秒；不是对所有180秒请求成功的保证。
+- PostgreSQL真实写入、明确同意、重复提交、跨会话词频累计、隔离测试数据、代码更新后持久读取、CORS和无凭证拒绝已验证。测试记录只在管理员测试读取中显示。
+- 日志服务未启用，CLI返回 LOG_SERVICE_NOT_ENABLED；未擅自开通。以上结论来自真实HTTP响应、私有对象读写和数据库记录，不宣称已查看云端日志。
 
-真实网关（仅健康检查验证可访问，尚未部署此版本）：
-`https://flow-space-d9gzw4xiiba0881b3-1524535587.ap-shanghai.app.tcloudbase.com/flow-space-api`
+## 服务端配置与安全
 
-官方文档确认文本 `/v1/chat/completions`、图像
-`/v1beta/models/{model}:generateContent` 使用 Bearer，图像请求含 contents 与
-responseModalities。公开文档未完整说明 inlineData 编辑输入，必须用账户实测；
-本地 mock 只能证明发送了真实引用字节，不能证明云筑Hub支持编辑或模型有权限。
+原有 `YUNZHU_API_KEY`、`YUNZHU_BASE_URL`、`YUNZHU_TEXT_MODEL`、`YUNZHU_IMAGE_MODEL`、`YUNZHU_IMAGE_EDIT_MODEL`、`ALLOWED_ORIGINS` 已保留。代码更新后逐项比较已有变量，确认未被覆盖。不得向前端、日志或Git输出真实值。
 
-## 服务端配置（只能在 flow-space-api 的变量/密钥界面配置）
+| 配置 | 用途 |
+|---|---|
+| CLOUDBASE_ENV_ID / CLOUDBASE_DB_TYPE | 既有环境 / postgresql |
+| CLOUDBASE_SERVER_API_KEY | 官方环境服务端ApiKey，仅云函数使用；HTTP函数不自动继承Event函数认证 |
+| SESSION_SIGNING_KEY | 至少32字符随机HMAC签名密钥 |
+| EXHIBITION_ACCESS_CODE_HASH | 展览口令SHA-256摘要；不是公开匿名付费入口 |
+| EXHIBITION_ACCESS_CODE | 管理员在服务端控制台安全查看的原口令；不参与日志/响应，也不放VITE变量 |
+| MAINTENANCE_TOKEN | 独立维护凭证；不交给普通访客 |
+| PUBLIC_API_BASE_URL / API_PATH_PREFIX | 上述完整HTTPS前缀 / flow-space-api路径 |
+| AI_ENABLED | 付费功能紧急开关；不是健康或基础页面开关 |
+| AI_SYNC_VERIFIED | 实测同步网关后开启；未实现异步队列 |
+| PRIVATE_STORAGE_VERIFIED | 私有存储实测后开启 |
+| CLEANUP_MODE | on-demand-24h，按用户决定不启用每日任务 |
+| CLEANUP_SCHEDULE_VERIFIED | false；没有定时清理，不伪称已配置 |
+| AI_DAILY_MAX / AI_MAX_CONCURRENT | 当前6个生成任务/UTC日、跨实例最多1个；数据库持久配额 |
 
-保留既有六项：YUNZHU_API_KEY、YUNZHU_BASE_URL、YUNZHU_TEXT_MODEL、
-YUNZHU_IMAGE_MODEL、YUNZHU_IMAGE_EDIT_MODEL、ALLOWED_ORIGINS。
-不要让上传 ZIP 或部署工具提交空的环境变量列表。
+会话有效期24小时；每会话只允许一次world、一次edit、一次reflection。重复相同requestId返回缓存，不同输入同ID拒绝；已保留或结果未知的操作不自动重发、不退还占额。已知字段校验失败标记failed但仍计入当日调用额度。并发、日额度、会话额度由PostgreSQL事务/锁控制，不依赖实例内存。模型和上游Origin固定白名单。
 
-复用 PostgreSQL HTTPS RPC 所需：CLOUDBASE_ENV_ID、CLOUDBASE_DB_TYPE=postgresql、
-CLOUDBASE_SERVER_API_KEY（环境配置→ApiKey 管理创建的服务端 ApiKey）。无需 TCP、
-DATABASE_URL、数据库公网 IPv4 或长期腾讯云访问密钥。
+**24小时是访问/会话有效期，不是精确物理删除时刻。** 过期会话和图片不可再读取；下次成功兑换展览会话时，等待清理过期私有记录和对象，或管理员主动调用cleanup。用户暂不配置Actions Secret，没有定时器、常驻循环或后台Promise。仓库仅保留可手动触发的维护工作流，未设置schedule。若长期无人访问，过期对象可能留存到下次清理。
 
-新增：
-- SESSION_SIGNING_KEY：至少32字符随机服务端密钥，不公开。
-- EXHIBITION_ACCESS_CODE_HASH：展览入场口令的 SHA-256 十六进制摘要；原口令由管理员
-  在安全渠道交给参与者，不入仓库、日志或本对话。首次交换得到1小时会话凭证。
-- MAINTENANCE_TOKEN：至少32字符独立随机密钥，仅供可信维护任务调用 cleanup。
-- PUBLIC_API_BASE_URL：真实HTTPS网关完整前缀，用于返回5分钟私有图片链接。
-- AI_ENABLED：缺省关闭；这是付费调用紧急停用开关。
-- AI_SYNC_VERIFIED：缺省关闭。只有实测云函数和HTTP网关覆盖整个工作流期限，且
-  响应体积允许图片代理时才能开启。文本30秒/图像100秒超时，编辑含原图下载。
-  如果平台期限不足，需要新增平台支持的可靠任务执行器；本版**未实现异步队列**，
-  不能只在函数返回后依靠未等待 Promise 执行。
-- PRIVATE_STORAGE_VERIFIED：仅在既有桶私有读写、执行角色可访问且对象生命周期
-  规则可清理 flow-private 前缀后开启。SDK使用执行角色凭据，不配置长期SecretId。
-- CLEANUP_SCHEDULE_VERIFIED：仅在可信的周期清理调用已配置且实测成功后开启。
-  调用 `POST /api/admin/cleanup`，Bearer为 MAINTENANCE_TOKEN；清理只处理本功能
-  已过期会话和私有图片，不触碰旧词云。没有周期配置不能宣称自动清理已启用。
-- AI_DAILY_MAX：三类生成任务合计每日上限，默认20、最高100；未知结果也占配额。
-- AI_MAX_CONCURRENT：跨实例持久化占用数，默认2、最高4。
-- API_PATH_PREFIX：保留已验证的 /flow-space-api。
+私有原始输入/场景规划仅存在有期限会话任务，公开感想必须明确consent。基本个人信息过滤不能代替语义审核；新分享状态为pending，须管理员审核指定记录再published。未批准内容不进入公开词云。测试记录额外is_test=true，不进入正式读取。
 
-这些配置都不能进入 VITE_ 变量。先备份现有云函数代码及变量名清单，再更新代码；
-不能读取、输出或覆盖已有 API Key。费用测试总计限定为一轮，不做自动重试。
+## HTTP接口
 
-## 数据库初始化
+所有路径均拼在上述API Base之后。业务POST使用白名单 `Origin: https://yujie0909.github.io`、`Content-Type: application/json`、`Authorization: Bearer <会话token>`。仅session兑换不需要token。Origin只负责跨域，身份来自展览口令和签名token。
 
-在既有环境的 PostgreSQL SQL 编辑器，先执行 migrations/0001_core.sql，再执行
-0002_exhibition.sql。均为可重入增量迁移，不清空历史数据。新RPC仅 service_role
-可执行，anon/authenticated/PUBLIC不能读写私有表或调用RPC。需先备份云端已有
-schema/必要数据，当前未获云端访问权限，所以没有执行远程迁移。
-
-新 flow_public_reflections 默认 pending。基本本地过滤无法可靠判断所有真实姓名或
-敏感语义，必须经管理员审核再改为 published，不能宣称已实现自动审核。数据库
-管理员可在控制台审核指定记录；不要批量发布未审核的私人内容。
-
-## API（均在上述网关前缀下）
-
-| 路径/方法 | 请求 | 成功响应 |
+| 方法/路径 | JSON请求或参数 | 响应 |
 |---|---|---|
-| GET /api/health | 无 | 状态、版本、布尔配置状态，不调用上游或数据库 |
-| POST /api/session | accessCode | sessionId, token, expiresAt |
-| POST /api/world/generate | sessionId, requestId(UUID), idealInput | sessionId, requestId, imageId, imageUrl, worldSpec, status, width, height |
-| POST /api/world/edit | sessionId, requestId, idealInput, realityInput, referenceImageId | imageId, imageUrl, referenceImageId, revisedWorldSpec, status |
-| POST /api/reflection/generate | sessionId, requestId, idealInput, realityInput, worldImageId, editedImageId | text, status, requestId |
-| POST /api/tasks/status | sessionId, requestId | pending/complete/unknown, result（仅查询已有工作，不会启动异步任务） |
-| POST /api/wordcloud/preview | sessionId, text | 规范化text, keywords, pending；不写分享 |
+| GET /api/health | 无 | ok, version, 布尔配置状态（databaseVerified为null，health不查数据库） |
+| POST /api/session | accessCode | sessionId, token, expiresAt（毫秒时间戳，24小时） |
+| POST /api/world/generate | sessionId, requestId(UUID), idealInput(≤2000字) | sessionId, requestId, imageId, imageUrl, worldSpec, status, width, height, urlExpiresAt, expiresAt |
+| POST /api/world/edit | sessionId, requestId, idealInput, realityInput(≤4500字), referenceImageId | imageId, imageUrl, referenceImageId, revisedWorldSpec, worldSpec, status, width, height |
+| POST /api/reflection/generate | sessionId, requestId, idealInput, realityInput, worldImageId, editedImageId | sessionId, requestId, status, text |
+| POST /api/tasks/status | sessionId, requestId | status(pending/complete/unknown/failed), result；只查已有任务，不启动异步工作 |
+| POST /api/wordcloud/preview | sessionId, text(≤500字) | text, keywords, status=pending；不写分享 |
 | POST /api/reflections | sessionId, submissionId(UUID), text, consent=true | saved, replayed, status=pending |
 | POST /api/wordcloud/share | 同上，requestId可替代submissionId | 同上 |
-| GET /api/reflections 或 /api/wordcloud | offset，默认0，每页20 | 已审核公开的reflections, words（词频）, nextOffset |
-| GET /api/images/:imageId | 服务端返回的5分钟签名参数 | 私有图片字节；链接过期后用原requestId查询任务刷新 |
-| POST /api/admin/cleanup | 管理员Bearer；无请求正文 | removed计数，失败保留清理队列 |
+| GET /api/reflections 或 /api/wordcloud | offset(0–1000)，每页20 | reflections, words:[{word,frequency}], nextOffset |
+| GET /api/images/:imageId | 服务端返回的签名查询参数 | image/jpeg、png或webp字节 |
+| POST /api/admin/cleanup | 管理员Bearer，不需要body | ok, removed |
 
-除健康、公开读取和签名图片链接外，业务POST要求白名单Origin以及
-`Authorization: Bearer <session token>`。Origin只控制跨域，不充当身份认证。
-签名图片链接是短期能力凭证，不应转发给其他人。对外响应不包含对象存储fileId。
+图片不返回内部fileId。URL是5分钟能力链接，过期后使用原requestId调用tasks/status刷新；最长不超过会话有效期。编辑由后端从所属imageId读取真实原始字节作为inlineData，拒绝任意外部URL。寄语的场景设定由服务器读取，不信任前端自带worldSpec。Base64仅在处理内存，图片仅存私有对象桶，不存数据库大字段。
 
-寄语的 worldSpec/revisedWorldSpec 从已归属当前会话的图片记录读取，而不信任前端
-任意传入的设定。编辑只读取服务端所属图片ID，不接受任意外部图片URL。
-Base64只存在于处理内存，不写数据库。生成图片为独立结果，不替换背景。
-PNG返回实测尺寸；JPEG/WebP目前未解析尺寸，width/height为null，不伪造尺寸。
+成功生成响应示例（占位值，非真实凭证）：
+```json
+{"sessionId":"<UUID>","requestId":"<UUID>","imageId":"<UUID>","imageUrl":"<短期签名HTTPS地址>","status":"complete","width":1376,"height":768,"worldSpec":{"prompt":"<经验证场景提示词>"},"expiresAt":0,"urlExpiresAt":0}
+```
 
-错误为 `{error:code}`：400输入/同意无效，401会话/链接过期，403来源或归属拒绝，
-409已保留/幂等冲突，413体积，415媒体类型，422不宜公开，429限额，502上游
-认证/参数/格式不兼容，503未配置/存储/数据库未就绪，504结果未知。
-超时或不明结果不退款、不自动重发；请求的持久化状态用于管理员核查费用。
+错误结构 `{ "error": "<code>" }`：400输入/同意无效；401会话或图片链接失效；403来源/归属；409幂等冲突或任务已保留；413请求过大；415非JSON；422不适合公开；429额度/速率；502模型认证、权限、参数、结构或图片不兼容；503配置/数据库/存储不可用或紧急停用；504结果未知。前端取消HTTP请求并不保证上游停止计费；不自动用新ID重试未知结果，先查原任务状态。
 
-## 本地验证与打包
+## 构建、部署、数据库
 
-在 cloudbase 目录运行 `npm ci && npm test && npm run package`。
-测试使用 mock 上游 + 临时嵌入式 PostgreSQL，**不是云端真实模型/数据库验证**。
-包位于 experience/artifacts/cloudbase/flow-space-api-yunzhu.zip，包含9000端口启动
-文件、生产依赖与两份迁移。需要 CloudBase 连接后备份并重新上传至既有函数，
-当前没有上传。不要创建第二个环境/函数，也不要覆盖云端原有环境变量。
+`npm ci && npm test && npm run package`（本目录）。测试使用mock模型和临时真实嵌入式PostgreSQL；与上面的云端真实验证分开。
 
-后续前端 VITE_API_BASE_URL 仅在真实部署、鉴权、图像编辑、数据库、配额及网络
-全部实测通过后再设置为该网关前缀。本轮不修改前端，不部署 GitHub Pages。
+ZIP：`experience/artifacts/cloudbase/flow-space-api-yunzhu.zip`。`npm run deploy:code` 使用官方tcb执行**既有函数代码更新**，强制原HTTP/Nodejs20.19匹配，且对比所有原变量保持不变；不执行fn deploy、不创建函数。CLI登录通过官方设备授权，凭证留在CLI私有存储。可用TCB_BIN指定CLI路径。
+
+已有云端表执行过 `0001_core.sql` 和 `0002_exhibition.sql`；可重入、增量，不清空数据。RPC仅service_role可用，私有表拒绝anon/authenticated/PUBLIC。不要把部署配置中的示例变量覆盖到云端。
+
+前端后续可使用 `VITE_API_BASE_URL=<上述完整API Base>`，但本阶段没有改API Client/页面或生产构建变量。需要另行接入展览口令兑换和新world/edit/reflection接口；不能把后端成功描述成GitHub Pages已经完成双AI链路。CloudBase默认域名和中国大陆真实用户网络未在用户设备验证；正式域名、备案与配额限制仍以控制台实际要求为准。

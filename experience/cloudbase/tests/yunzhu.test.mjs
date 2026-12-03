@@ -6,12 +6,12 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {PGlite} from '@electric-sql/pglite';
 import {createYunzhuApi} from '../yunzhu-api.mjs';
-import {yunzhu,configuration} from '../yunzhu.mjs';
+import {yunzhu,configuration,imageBytes} from '../yunzhu.mjs';
 import {hash} from '../reflection-safety.mjs';
 import {Failure} from '../errors.mjs';
 const PNG='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jY1kAAAAASUVORK5CYII=';
 const spec={environment:'湖畔画室',role:'画家',activities:['绘画'],emotions:['宁静'],lifestyle:'自由',visualElements:['湖','画架'],explicitFacts:['湖畔画室'],artisticAdditions:[],uncertainties:[],questions:[],visual:Object.fromEntries(['subject','composition','environment','objects','lighting','colors','time','spatialRelations','mood'].map(k=>[k,'自然光画室'])),prompt:'A lakeside studio with an easel, natural daylight'};
-const env={YUNZHU_BASE_URL:'https://www.yunzhuhub.com/v1',YUNZHU_API_KEY:'fixture-key-not-real',YUNZHU_TEXT_MODEL:'deepseek-v4-flash-0731',YUNZHU_IMAGE_MODEL:'gemini-nano-banana-2.1',YUNZHU_IMAGE_EDIT_MODEL:'gemini-nano-banana-2.1',SESSION_SIGNING_KEY:'fixture-signing-key-not-real-1234567890',EXHIBITION_ACCESS_CODE_HASH:hash('fixture-exhibition-code'),MAINTENANCE_TOKEN:'fixture-maintenance-not-real-123456789',CLEANUP_SCHEDULE_VERIFIED:'true',AI_ENABLED:'true',AI_SYNC_VERIFIED:'true',PRIVATE_STORAGE_VERIFIED:'true',ALLOWED_ORIGINS:'https://yujie0909.github.io',CLOUDBASE_ENV_ID:'flow-space-d9gzw4xiiba0881b3',API_PATH_PREFIX:'/flow-space-api'};
+const env={YUNZHU_BASE_URL:'https://www.yunzhuhub.com/v1',YUNZHU_API_KEY:'fixture-key-not-real',YUNZHU_TEXT_MODEL:'deepseek-v4-flash-0731',YUNZHU_IMAGE_MODEL:'gemini-nano-banana-2.1',YUNZHU_IMAGE_EDIT_MODEL:'gemini-nano-banana-2.1',SESSION_SIGNING_KEY:'fixture-signing-key-not-real-1234567890',EXHIBITION_ACCESS_CODE_HASH:hash('fixture-exhibition-code'),MAINTENANCE_TOKEN:'fixture-maintenance-not-real-123456789',CLEANUP_SCHEDULE_VERIFIED:'true',CLEANUP_MODE:'on-demand-24h',AI_ENABLED:'true',AI_SYNC_VERIFIED:'true',PRIVATE_STORAGE_VERIFIED:'true',ALLOWED_ORIGINS:'https://yujie0909.github.io',CLOUDBASE_ENV_ID:'flow-space-d9gzw4xiiba0881b3',API_PATH_PREFIX:'/flow-space-api'};
 async function fixture(){const dir=await mkdtemp(join(tmpdir(),'flow-exhibition-test-')),sql=new PGlite(dir);await sql.exec('CREATE ROLE service_role;CREATE ROLE anon;CREATE ROLE authenticated;');for(const f of ['0001_core.sql','0002_exhibition.sql'])await sql.exec(await readFile(new URL('../migrations/'+f,import.meta.url),'utf8'));const rpc=async(op,payload={})=>{try{return(await sql.query('SELECT public.flow_exhibition_rpc($1,$2::jsonb) AS r',[op,JSON.stringify(payload)])).rows[0].r}catch(e){const codes={quota_exceeded:429,session_invalid:401,request_conflict:409,request_already_reserved:409,reference_not_owned:403};throw new Failure(codes[e.message]||503,e.message)}};return {dir,sql,rpc,async close(){try{await sql.close()}catch(e){if(e.message!=='PGlite is closed')throw e}await rm(dir,{recursive:true,force:true})}}}
 test('documented endpoints, explicit inline reference bytes, bounded errors and strict model/base whitelist (mock provider)',async()=>{
  const calls=[],ai=yunzhu(env,async(url,o)=>{calls.push({url,body:JSON.parse(o.body)});if(url.endsWith('completions'))return Response.json({choices:[{message:{content:JSON.stringify(spec)}}]});return Response.json({candidates:[{content:{parts:[{inlineData:{mimeType:'image/png',data:PNG}}]}}]})});
@@ -67,4 +67,16 @@ test('expiry cleanup cannot reset daily paid quotas or erase uncertain reservati
   const next=randomUUID();await f.rpc('session',{id:next});await assert.rejects(f.rpc('reserve',{sessionId:next,requestId:randomUUID(),kind:'world',hash:hash('two'),concurrency:2,dailyMax:1}),e=>e.code==='quota_exceeded');
   assert.equal((await f.sql.query('SELECT count(*)::int n FROM flow_exhibition_jobs')).rows[0].n,0);
  }finally{await f.close()}
+});
+test('equivalent descriptive arrays normalize without inventing facts; untrusted plans remain schema-validated',async()=>{
+ const {normalizePlanShape}=await import('../yunzhu.mjs');const {validateResult}=await import('../../shared/contracts.ts');const raw={...spec,environment:['湖畔','自然光'],activities:'绘画',visual:{...spec.visual,objects:['画架','书籍']}};const v=validateResult('ideal',normalizePlanShape(raw));assert.equal(v.environment,'湖畔、自然光');assert.deepEqual(v.activities,['绘画']);assert.equal(v.visual.objects,'画架、书籍');assert.throws(()=>validateResult('ideal',normalizePlanShape({...raw,explicitFacts:undefined})));
+});
+test('JPEG/WebP metadata is measured and invalid or oversized frames are rejected',()=>{
+ const jpeg=Buffer.from([255,216,255,192,0,11,8,3,0,5,96,1,1,17,0,255,217,0,0,0,0,0,0,0]);
+ assert.equal(imageBytes(jpeg.toString('base64'),'image/jpeg').width,1376);
+ assert.equal(imageBytes(jpeg.toString('base64'),'image/jpeg').height,768);
+ const webp=Buffer.alloc(30);webp.write('RIFF');webp.writeUInt32LE(22,4);webp.write('WEBPVP8X',8);webp.writeUInt32LE(10,16);webp.writeUIntLE(1375,24,3);webp.writeUIntLE(767,27,3);
+ assert.equal(imageBytes(webp.toString('base64'),'image/webp').width,1376);
+ const invalid=Buffer.alloc(30);invalid[0]=255;invalid[1]=216;assert.throws(()=>imageBytes(invalid.toString('base64'),'image/jpeg'));
+ webp.writeUIntLE(5000,24,3);assert.throws(()=>imageBytes(webp.toString('base64'),'image/webp'));
 });
