@@ -2,3 +2,8 @@
 .static-stage .static-voice .voice-input>small[role=status]{top:calc(100% + 8px);bottom:auto;left:50%;transform:translateX(-50%);width:min(78vw,440px);max-width:none;visibility:hidden;line-height:1.5;pointer-events:none}
 .static-stage .static-voice .voice-input[data-notice=true]>small[role=status]{visibility:visible}
 .static-stage .static-voice:has(.voice-input[data-notice=true])+.static-mic-caption{visibility:hidden}
+/* Explicit non-blocking consent; recognition starts in the accept button's click. */
+.voice-consent-panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2100;width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 40px);overflow:auto;padding:24px;border:1px solid #e4ccd966;border-radius:22px;background:rgba(40,31,45,.96);color:#f5f1ee;box-shadow:0 18px 48px #100a1c30;font:15px/1.85 var(--experience-font);pointer-events:auto;text-align:left}
+.voice-consent-panel p{margin:0 0 16px}
+.voice-consent-panel>div{display:flex;flex-wrap:wrap;gap:10px}
+.voice-consent-panel button{font:inherit;color:inherit;min-height:44px;border:1px solid #e2c3d866;border-radius:999px;background:#ece0f20d;padding:8px 16px}

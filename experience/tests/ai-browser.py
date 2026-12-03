@@ -86,7 +86,7 @@ def complete(page,f,width,shots=True):
  page.get_by_label('留一句话给此刻的自己',exact=True).fill('绘画与阅读，让我感到平静。');click(page,'收好此刻的心声');expect(page.get_by_text('建议关键词：平静、绘画')).to_be_visible()
  page.screenshot(path=str(OUT/f'mock-consent-{width}.png'))
  assert not f.shares
- click(page,'愿意分享');page.locator('[data-static-page="7"]').wait_for();expect(page.locator('.voices-static-approved')).to_contain_text('待审核');expect(page.locator('.voices-static-cloud button')).to_have_count(0)
+ click(page,'愿意分享');page.locator('[data-static-page="7"]').wait_for();expect(page.locator('.voices-static-approved')).to_contain_text('个人预览');expect(page.locator('.voices-static-cloud button')).to_have_count(0)
  f.published=True;click(page,'刷新心声');expect(page.locator('.voices-static-cloud button')).to_have_count(5)
  if shots:screenshot(page,7,width)
  assert len(f.shares)==1

@@ -1,6 +1,6 @@
 # 云筑Hub后端：已部署接口与接续信息
 
-2026-12-03 已通过官方 CloudBase CLI 3.9.5 更新既有 HTTP 云函数；未接入生产前端，未发布 GitHub Pages。入口 `entry.mjs → yunzhu-api.mjs`。复用 PR #2 的 shared 结构校验与业务约束；旧 Adapter 保留回退，不在新入口执行。
+2026-12-03 已通过官方 CloudBase CLI 3.9.5 更新既有 HTTP 云函数；前端已在PR #3接入，并按最新授权在测试后合并发布；实时生产版本见GitHub Pages的source-commit.txt。入口 `entry.mjs → yunzhu-api.mjs`。复用 PR #2 的 shared 结构校验与业务约束；旧 Adapter 保留回退，不在新入口执行。
 
 ## 实际部署与真实验证
 

@@ -1,4 +1,4 @@
-> 最新状态：PR #3已完成云筑Hub后端真实验证；同分支现已接入七页前端并完成拦截浏览器测试与生产构建准备。新增真实付费调用0，尚未发布GitHub Pages。以末尾第14节及experience/README.md为准；前面的暂停/候选/未接前端文字是历史记录。
+> 最新阶段：用户已明确授权修复麦克风、简化单人体验后合并PR #3并正式发布GitHub Pages，不再等待发布确认。当前修复、测试、回滚标签及证书边界见末尾第15节；最终发布状态读取PR和正式source-commit.txt。前面“未获发布授权/只做准备”为历史记录。
 
 # 后端开发交接：CloudBase + 云筑Hub
 
@@ -619,3 +619,33 @@ experience/shared/provider-config.ts
 
 
 前端最终隐私补充：24小时授权不仅刷新时校验，活动标签页也有一次性到期清理计时，清除私人内容/凭证并回首页；退出同样重置authorizing/previewing标记，避免旧异步操作影响下一位参展者。持续图片失败只自动刷新一次，其后等待用户操作。对应生产构建异常用例已加入，结果以artifacts/ai-frontend/edge-results.json为准。
+
+## 15. 最终麦克风修复、单人体验与正式发布授权
+
+用户明确授权本轮完成必要修改与测试后：将PR #3转为正式并合并main，运行现有deploy-pages.sh发布gh-pages，无需再次请求发布确认。此前第14节的等待发布确认限制已被本轮指令覆盖；旧PR #2不合并，不创建新环境/函数/付费资源/账号后台或清理调度。
+
+### 实际修复
+
+- useMicrophoneInput移除Permissions.query缓存denied的硬拦截，也移除原生识别前的异步getUserMedia探测/释放链及window.confirm。先在页面显示明确隐私选择，再在用户直接点击中同步native.start，feature-detect标准与webkit构造器，zh-CN。原生识别自行占用设备，避免双重捕获。知情同意仅在本轮体验中复用，结束/24小时失效后重置；不存口令或音频。
+- 区分设备NotAllowedError/NotFoundError/NotReadableError与语音not-allowed/service-not-allowed/audio-capture/network/no-speech/aborted等，显示来源及代码。设备真拒绝才提示设备设置；服务受限不再一概称麦克风拒绝。无原生ASR时仅检测真实设备并立即释放，明确没有转写，不显示虚假的持续录音。
+- 语音结果按累计列表替换，不重复追加；停止/onend不再回写重组文本，保留用户编辑。切页/退出/停止中止识别，取消后迟到getUserMedia音轨也停止。
+- 展览口令提示简化为个人体验，不重复要求同一有效会话授权。第七页本人感想显式标为“个人预览”，不依赖公开审核；本人预览不进入公共词频，公共发布仍pending→人工审核。单人场景取消25秒轮询，仅进入/恢复可见/手动刷新及分页读取。
+- 七图、统一字体、主标题正文、主要构图、API客户端与防重复/费用控制均保留。未新增付费语音模型，没有上传原始音频。
+
+### 验证与发布保护
+
+npm ci按原lock安装，GitHub已确认push权限。npm test含新增诊断回归共13项；tsc+Vite构建、安全检查。microphone-release.py验证标准/webkit模拟中文转写、直接用户激活、停止、编辑、错误区分、切页/退出释放；真实Chromium虚拟设备验证拒绝后重新允许、Permissions缓存不拦截、音轨结束与迟到采集取消，并实测云端无物理麦克风。**这不是Mac物理设备或真实中文识别服务验收**。
+
+既有四桌面七页拦截回归及窄屏/错误恢复回归继续执行。真实health200、OPTIONS204、公开词云200、展览口令会话兑换200及24小时有效期已实测；该验证会话只删除自身记录，没有生图/文本/分享写入，无新增付费调用。
+
+当日2026-12-03 UTC实查仍用4/6，剩余2，完整体验需3任务。最小可用每日上限是7（较6增加1），AI_MAX_CONCURRENT仍1。本轮不擅自提高；额度调整本身不发请求/扣费，真实完成一轮通常3次文字+2次图像，具体金额以云筑Hub账号计费为准，未编造单价。
+
+发布前已在远端保留回滚标签：backup/before-final-ai-release-20261203-215855-main 与同前缀-pages，分别指向a83b8d20e1285f269a7ab53145428857234bb566、deb285ea5ffd4d9d9fa8322ea060f73215f13e0d。保持Git历史，不强推、不删真实数据。最终主分支/Pages发布提交、PR状态与线上source-commit.txt以本轮实际执行及最终回复为准。
+
+### TLS证据与发布后验收方式
+
+环境代理的HTTPS链在系统CA下校验成功，issuer为OpenAI；这不是直接观察到的CloudBase公网原始证书。NSS中其实已有同指纹代理CA，导入同证书没有新增有效信任项，也没修复Chromium的ERR_CERT_AUTHORITY_INVALID。专用数据库及原库备份留在仓库外私有目录。没有ignoreHTTPSErrors、没有禁用TLS、没有改Mac/正式站点证书。直连OpenSSL被本环境网络拒绝，因此不能声称已直接校验CloudBase原始公网链。
+
+tests/release-site.py用于发布后真实站点：用保持证书/主机名校验的HTTP客户端取得实际HTML/JS/背景/CloudBase响应，再在Chromium路由中传递原响应渲染七页。它不模拟模型、不部署代理服务、不允许付费API，保留真实CORS响应。报告必须区分这种TLS验证传输方式与Chromium自身直连TLS/真实Mac麦克风测试。正式网站HTTP、source-commit、构建哈希、七图、个人预览、公开词云与health都要实际核对。
+
+Mac最少操作见experience/docs/AI-FRONTEND.md：正式站刷新→首次语音同意→浏览器/系统允许→说一句普通话并检查输入、停止后编辑；Page04再试并在退出后确认麦克风指示消失。若service-not-allowed/network，另查系统Siri/听写/网络；未启用未知计费的云端ASR来掩盖限制。

@@ -7,4 +7,5 @@ const base='https://flow-space-d9gzw4xiiba0881b3-1524535587.ap-shanghai.app.tclo
 if(!javascript.includes(base))throw Error('Production API URL missing from JavaScript bundle');
 for(const secretName of ['YUNZHU_API_KEY','CLOUDBASE_SERVER_API_KEY','SESSION_SIGNING_KEY','MAINTENANCE_TOKEN','EXHIBITION_ACCESS_CODE_HASH'])if(javascript.includes(secretName))throw Error('Server-only configuration present in frontend bundle');
 if(/sk-[A-Za-z0-9]{24,}|AKID[A-Za-z0-9]{24,}/.test(javascript))throw Error('Credential-shaped value in build; publication blocked');
+for(const obsolete of ['静态示例 · 版本','尚未接入个性化 AI 生成','静态演示 · 动态播放将在 Phase 2 开启','mock-browser-token','fixture-exhibition-code'])if(javascript.includes(obsolete))throw Error('Obsolete mock flow or test fixture in active production entry');
 console.log('Production API endpoint is present; server-only names/key patterns absent. No publication performed.');

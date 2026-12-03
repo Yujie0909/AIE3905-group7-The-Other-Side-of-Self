@@ -1,6 +1,6 @@
 # 自我的彼岸 — The Other Side of Self
 
-七页静态艺术场景 + 云筑Hub真实AI接口前端。React/TypeScript/Vite，生产托管仍为GitHub Pages；后端复用既有CloudBase HTTP函数与PostgreSQL。本分支为PR #3开发版本，**尚未合并、未覆盖gh-pages**。
+七页静态艺术场景 + 云筑Hub真实AI接口前端。React/TypeScript/Vite，生产托管仍为GitHub Pages；后端复用既有CloudBase HTTP函数与PostgreSQL。本轮已获正式发布授权：修复和测试后合并PR #3，并沿用原脚本发布。实际运行源码版本见正式站点的source-commit.txt。
 
 ## 当前接入
 
@@ -9,7 +9,7 @@
 - Page 04→05：合并全部选定话题、已回答选项和补充文字，以第三页imageId调用 `/api/world/edit`；第五页比较原图与真实参考图编辑结果，不再模拟视频。
 - Page 06：通过原图/编辑图ID生成私人寄语；保留已适配文字区域，长内容支持区域内滚动。感想与私人寄语严格分开。
 - Page 06→07：预览不写入，只有明确同意才提交所确认的感想。pending表示待审核，不能描述为已公开；拒绝不上传。
-- Page 07：只读取真实公开词频，无演示词库。25秒轻量更新仅在本页可见时运行；分页读取公开感想，离开/隐藏时取消。
+- Page 07：只读取真实公开词频，无演示词库。只在进入、恢复可见及手动刷新时读取，不再为单人体验定时轮询；分页读取公开感想，离开/隐藏时取消。
 
 ## 开发、验证、生产构建
 
@@ -38,6 +38,7 @@ API Base：
 - 每次付费提交前同步保存UUID。双击、回访、刷新不再发起新的付费请求。断线/504/取消/刷新后的pending只查询原任务；取消等待不代表上游一定未计费。
 - 私有图片链接5分钟，接近到期、回到页面或图片加载失败时，通过tasks/status刷新同一imageId的链接；不会为刷新链接重新生图。
 - 退出时取消在途请求并增加体验代次；旧响应不能进入下一位参展者状态。麦克风继续由已有组件按需申请并随页面切换释放。
+- 语音识别先明确知情同意，再从直接点击事件启动原生SpeechRecognition/webkitSpeechRecognition；不以Permissions API缓存作拦截，不在原生识别前重复采集设备。设备权限、语音服务、网络等错误分开提示。无原生ASR时只检测设备并立即释放，不伪造转写。
 - 后端24小时到期后拒绝访问，物理删除在下次合法授权或管理员清理时发生；没有增加定时任务。
 
 ## 额度与现有按钮
@@ -65,9 +66,12 @@ python tests/ai-browser-edges.py
 
 ## 发布边界
 
-main保存源码，gh-pages保存构建产物，Vite相对路径规则保留。现有脚本 `scripts/deploy-pages.sh`现在显式注入生产API地址并执行构建安全检查，再走原发布流程；**本轮未执行该发布脚本**，没有新建部署工作流。
+main保存源码，gh-pages保存构建产物，Vite相对路径规则保留。现有脚本 `scripts/deploy-pages.sh`现在显式注入生产API地址并执行构建安全检查，再走原发布流程；**本轮已获授权在测试后执行该发布脚本，实际生产源版本见source-commit.txt**，没有新建部署工作流。
 
-请先审核PR #3与七页截图。得到发布确认后才合并/推送gh-pages；不合并旧PR #2。CloudBase默认域名正式使用限制与中国大陆设备可达性未据本轮拦截测试验收，不能将HTTP200等同于正式上线承诺。
+用户已正式授权本轮测试后合并PR #3并推送gh-pages；不合并旧PR #2。发布前main/gh-pages均保留备份标签及原历史。CloudBase默认域名正式使用限制与中国大陆设备可达性未据本轮拦截测试验收，不能将HTTP200等同于正式上线承诺。
 
 
 私人视觉预览：[打开七页截图总览](https://fc0f6f8c840c81918b8954c52ea1deb8--5175--preview.chatgpt.site/artifacts/ai-frontend/index.html)。这是所有者云环境临时入口，截图标明API拦截测试；不是正式站点或新付费生图。预览Origin未加入正式后端白名单。额外云端Chromium直连只读演练遇到ERR_CERT_AUTHORITY_INVALID，记录保留，未绕过TLS；相同GitHub Origin的Node HTTP读取与CORS预检正常。详见验收说明，不将二者混为完整线上验证。
+
+
+麦克风真实设备验证与发布说明见 [docs/AI-FRONTEND.md](docs/AI-FRONTEND.md)。本人感想可在第七页看到明确标记的个人预览，不需要等公开审核；它不会自动计入公共词云。
