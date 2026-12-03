@@ -1,7 +1,6 @@
 name: Flow private session cleanup
 on:
-  schedule:
-    - cron: '17 19 * * *'
+  # Owner deferred Secrets/scheduling; keep manual maintenance only.
   workflow_dispatch:
 permissions: {}
 concurrency:
