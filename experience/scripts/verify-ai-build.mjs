@@ -1,0 +1,10 @@
+import {readFile,readdir} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+const root=fileURLToPath(new URL('../dist/',import.meta.url));
+const names=await readdir(root+'assets');
+const javascript=(await Promise.all(names.filter(n=>n.endsWith('.js')).map(n=>readFile(root+'assets/'+n,'utf8')))).join('\n');
+const base='https://flow-space-d9gzw4xiiba0881b3-1524535587.ap-shanghai.app.tcloudbase.com/flow-space-api';
+if(!javascript.includes(base))throw Error('Production API URL missing from JavaScript bundle');
+for(const secretName of ['YUNZHU_API_KEY','CLOUDBASE_SERVER_API_KEY','SESSION_SIGNING_KEY','MAINTENANCE_TOKEN','EXHIBITION_ACCESS_CODE_HASH'])if(javascript.includes(secretName))throw Error('Server-only configuration present in frontend bundle');
+if(/sk-[A-Za-z0-9]{24,}|AKID[A-Za-z0-9]{24,}/.test(javascript))throw Error('Credential-shaped value in build; publication blocked');
+console.log('Production API endpoint is present; server-only names/key patterns absent. No publication performed.');

@@ -77,4 +77,4 @@ ZIP：`experience/artifacts/cloudbase/flow-space-api-yunzhu.zip`。`npm run depl
 
 已有云端表执行过 `0001_core.sql` 和 `0002_exhibition.sql`；可重入、增量，不清空数据。RPC仅service_role可用，私有表拒绝anon/authenticated/PUBLIC。不要把部署配置中的示例变量覆盖到云端。
 
-前端后续可使用 `VITE_API_BASE_URL=<上述完整API Base>`，但本阶段没有改API Client/页面或生产构建变量。需要另行接入展览口令兑换和新world/edit/reflection接口；不能把后端成功描述成GitHub Pages已经完成双AI链路。CloudBase默认域名和中国大陆真实用户网络未在用户设备验证；正式域名、备案与配额限制仍以控制台实际要求为准。
+前端后续可使用 `VITE_API_BASE_URL=<上述完整API Base>`，前端现已在同一PR #3接入展览口令兑换及world/edit/reflection接口，生产构建变量也已配置；详见../README.md和../docs/AI-FRONTEND.md。GitHub Pages仍未发布新版本，不能把后端真实验证或前端拦截测试描述成正式站点已完成真实双AI链路。CloudBase默认域名和中国大陆真实用户网络未在用户设备验证；正式域名、备案与配额限制仍以控制台实际要求为准。
