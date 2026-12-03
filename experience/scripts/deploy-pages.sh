@@ -6,7 +6,8 @@ remote_url="$(git -C "$repo_root" remote get-url origin)"
 source_sha="$(git -C "$repo_root" rev-parse HEAD)"
 cd "$app_dir"
 npm test
-npm run build
+VITE_API_BASE_URL="https://flow-space-d9gzw4xiiba0881b3-1524535587.ap-shanghai.app.tcloudbase.com/flow-space-api" npm run build
+node scripts/verify-ai-build.mjs
 publish_dir="$(mktemp -d /tmp/other-self-pages.XXXXXX)"
 trap 'rm -rf "$publish_dir"' EXIT
 # Keep publication history; never force push a deployment branch.
