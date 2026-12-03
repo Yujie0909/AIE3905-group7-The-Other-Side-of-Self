@@ -41,3 +41,16 @@ main.static-stage button:disabled{cursor:default}
  main.static-page-03 .ideal-static-note:has(.ai-task-feedback:not([data-task-state=complete])){left:7.2%;right:auto;top:47%;width:42%}
  main.static-page-05 .evolution-static-note:has(.ai-task-feedback:not([data-task-state=complete])){top:calc(41% + 158px);width:39%}
 }
+
+/* Generated scenery shares the scene coordinate system; UI stays above it. */
+.static-page-03 .ai-generated-view.ai-fullscreen-scene,.static-page-05 .ai-generated-view.ai-fullscreen-scene{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;transform:none;z-index:0;pointer-events:none;background:transparent}
+.static-page-03 .ai-fullscreen-scene img,.static-page-05 .ai-fullscreen-scene img{width:100%;height:100%;object-fit:cover;object-position:center;border-radius:0}
+.static-page-03 .scene-ui-overlay,.static-page-05 .scene-ui-overlay{isolation:isolate}
+.static-page-03 .scene-ui-overlay>:not(.ai-fullscreen-scene),.static-page-05 .scene-ui-overlay>:not(.ai-fullscreen-scene){z-index:2}
+.ai-fullscreen-scene figcaption{position:absolute;bottom:18%;left:8%;pointer-events:auto}
+.ai-edit-recovery{position:absolute;left:8%;bottom:17%;max-width:80%;font-size:16px;text-shadow:0 1px 4px #171321}
+.ai-edit-recovery button{margin:6px;padding:8px 14px;min-height:44px}
+
+@media(max-width:1023px){.static-page-05 .ai-edit-recovery{position:relative;inset:auto;max-width:100%;font-size:12px}.static-page-05 .ai-edit-recovery p{margin:3px 0}.static-page-05 .ai-edit-recovery button{padding:4px 9px;margin:3px;font-size:12px}}
+
+.static-page-03 .scene-ui-overlay:has(.ai-fullscreen-scene)::before,.static-page-05 .scene-ui-overlay:has(.ai-fullscreen-scene)::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at 12% 24%,rgba(22,18,28,.38),transparent 62%)}

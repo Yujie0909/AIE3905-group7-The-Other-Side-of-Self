@@ -103,3 +103,15 @@ test('JPEG/WebP metadata is measured and invalid or oversized frames are rejecte
  const invalid=Buffer.alloc(30);invalid[0]=255;invalid[1]=216;assert.throws(()=>imageBytes(invalid.toString('base64'),'image/jpeg'));
  webp.writeUIntLE(5000,24,3);assert.throws(()=>imageBytes(webp.toString('base64'),'image/webp'));
 });
+test('reflection may safely omit edited image after skip, but must own the original world',async()=>{
+ const f=await fixture();let calls=0;const server=createYunzhuApi(env,{rpc:f.rpc,ai:{reflection:async input=>{calls++;assert.deepEqual(input.worldSpec,spec);assert.deepEqual(input.revisedWorldSpec,spec);return '自然光与咖啡，都可以成为当下的温柔。'}},storage:{remove:async()=>{}}});await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
+ const post=async(path,body,token)=>{const r=await fetch(base+path,{method:'POST',headers:{Origin:env.ALLOWED_ORIGINS,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});return {status:r.status,data:await r.json()}};
+ try{const auth=(await post('/api/session',{accessCode:'fixture-exhibition-code'})).data;const imageId=randomUUID();await f.rpc('reserve',{sessionId:auth.sessionId,requestId:imageId,kind:'world',hash:hash('original'),concurrency:1,dailyMax:120});await f.rpc('finish',{sessionId:auth.sessionId,requestId:imageId,status:'complete',result:{worldSpec:spec}});
+ const body={sessionId:auth.sessionId,requestId:randomUUID(),idealInput:'自然光画室',realityInput:'每天喝咖啡',worldImageId:imageId};assert.equal((await post('/api/reflection/generate',body,auth.token)).status,200);assert.equal((await post('/api/reflection/generate',body,auth.token)).status,200);assert.equal(calls,1);
+ const other=(await post('/api/session',{accessCode:'fixture-exhibition-code'})).data;assert.equal((await post('/api/reflection/generate',{...body,sessionId:other.sessionId,requestId:randomUUID()},other.token)).status,403);assert.equal(calls,1);
+ }finally{await server.stopCloud();await f.close()}
+});
+test('edit planning uses the exact scene template and normalizes only equivalent descriptive types',async()=>{
+ let prompt;const ai=yunzhu(env,async(u,o)=>{prompt=JSON.parse(o.body).messages[0].content;return Response.json({choices:[{message:{content:JSON.stringify({instruction:'保留参考图并加入咖啡杯',revisedWorldSpec:{...spec,environment:['湖畔','画室'],visual:{...spec.visual,objects:['咖啡杯','书籍']}}})}}]})});
+ const plan=await ai.editPlan({worldSpec:spec,realityInput:'喝咖啡和阅读'});assert.equal(plan.revisedWorldSpec.environment,'湖畔、画室');assert.equal(plan.revisedWorldSpec.visual.objects,'咖啡杯、书籍');assert.ok(prompt.includes('explicitFacts'));
+});

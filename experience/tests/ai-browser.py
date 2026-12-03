@@ -71,6 +71,7 @@ def complete(page,f,width,shots=True):
  if shots:screenshot(page,2,width)
  page.get_by_label('写下你向往的生活',exact=True).fill('我希望住在靠近湖泊的小房子里，成为自由画家，在自然光里绘画。')
  click(page,'构建我的世界');page.locator('.ai-generated-view img').wait_for();expect(page.locator('.ai-generated-view img')).to_have_js_property('complete',True)
+ assert page.locator('.ai-generated-view').evaluate('(e)=>{const r=e.getBoundingClientRect();return Math.abs(r.width-innerWidth)<2&&Math.abs(r.height-innerHeight)<2&&Math.abs(r.x)<2&&Math.abs(r.y)<2}')
  if shots:screenshot(page,3,width)
  before=sum(p=='/api/world/generate' for p,_ in f.calls)
  click(page,'重新生成');assert sum(p=='/api/world/generate' for p,_ in f.calls)==before
@@ -80,8 +81,10 @@ def complete(page,f,width,shots=True):
  page.get_by_label('慢慢聊聊',exact=True).click();click(page,'晚睡晚起');page.get_by_label('下一项 / 看见另一种可能',exact=True).last.click();click(page,'阅读与学习');page.get_by_label('下一项 / 看见另一种可能',exact=True).last.click()
  page.locator('[data-static-page="5"] .ai-generated-view img').wait_for()
  payload=next(b for p,b in f.calls if p=='/api/world/edit');assert all(x in payload['realityInput'] for x in ['晚睡晚起','阅读与学习','每天喝咖啡','晚上听音乐']);assert payload['referenceImageId']==next(b['requestId'] for p,b in f.calls if p=='/api/world/generate')
+ assert page.locator('.ai-generated-view').evaluate('(e)=>{const r=e.getBoundingClientRect();return Math.abs(r.width-innerWidth)<2&&Math.abs(r.height-innerHeight)<2}')
+ assert page.locator('video,input[type=range]').count()==0
  if shots:screenshot(page,5,width)
- click(page,'查看理想原图');click(page,'查看融合结果');click(page,'再次与自己相遇');expect(page.locator('.mirror-message-scroll')).to_contain_text(REFLECTION)
+ click(page,'再次与自己相遇');expect(page.locator('.mirror-message-scroll')).to_contain_text(REFLECTION)
  if shots:screenshot(page,6,width)
  page.get_by_label('留一句话给此刻的自己',exact=True).fill('绘画与阅读，让我感到平静。');click(page,'收好此刻的心声');expect(page.get_by_text('建议关键词：平静、绘画')).to_be_visible()
  page.screenshot(path=str(OUT/f'mock-consent-{width}.png'))

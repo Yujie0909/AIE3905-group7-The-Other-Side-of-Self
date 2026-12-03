@@ -78,3 +78,9 @@ ZIP：`experience/artifacts/cloudbase/flow-space-api-yunzhu.zip`。`npm run depl
 已有云端表执行过 `0001_core.sql` 和 `0002_exhibition.sql`；可重入、增量，不清空数据。RPC仅service_role可用，私有表拒绝anon/authenticated/PUBLIC。不要把部署配置中的示例变量覆盖到云端。
 
 前端后续可使用 `VITE_API_BASE_URL=<上述完整API Base>`，前端现已在同一PR #3接入展览口令兑换及world/edit/reflection接口，生产构建变量也已配置；详见../README.md和../docs/AI-FRONTEND.md。GitHub Pages仍未发布新版本，不能把后端真实验证或前端拦截测试描述成正式站点已完成真实双AI链路。CloudBase默认域名和中国大陆真实用户网络未在用户设备验证；正式域名、备案与配额限制仍以控制台实际要求为准。
+
+### 图片编辑失败后的寄语兼容
+
+`POST /api/reflection/generate` 的 `editedImageId` 现在可省略：仍须提供属于该会话、已成功完成的 `worldImageId`，服务端从数据库读取原始场景。提供编辑ID时仍严格校验图片归属及原图关联。省略并不代表编辑成功；前端必须标明未完成融合。授权、原子额度预约、每会话一次及幂等约束不变。编辑结果未知仍只通过原requestId查询，不重新生成。
+
+编辑规划复用严格ideal字段模板与等价描述类型规范化；仍需通过相同结构校验，失败不自动重试付费请求。
