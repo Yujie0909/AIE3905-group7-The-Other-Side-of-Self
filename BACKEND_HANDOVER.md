@@ -649,3 +649,11 @@ npm ci按原lock安装，GitHub已确认push权限。npm test含新增诊断回�
 tests/release-site.py用于发布后真实站点：用保持证书/主机名校验的HTTP客户端取得实际HTML/JS/背景/CloudBase响应，再在Chromium路由中传递原响应渲染七页。它不模拟模型、不部署代理服务、不允许付费API，保留真实CORS响应。报告必须区分这种TLS验证传输方式与Chromium自身直连TLS/真实Mac麦克风测试。正式网站HTTP、source-commit、构建哈希、七图、个人预览、公开词云与health都要实际核对。
 
 Mac最少操作见experience/docs/AI-FRONTEND.md：正式站刷新→首次语音同意→浏览器/系统允许→说一句普通话并检查输入、停止后编辑；Page04再试并在退出后确认麦克风指示消失。若service-not-allowed/network，另查系统Siri/听写/网络；未启用未知计费的云端ASR来掩盖限制。
+
+## 16. 用户授权将每日 AI 任务额度提高到 120
+
+2026-12-03 已通过原有授权 CloudBase CLI 更新既有 flow-space-api：AI_DAILY_MAX=120，AI_MAX_CONCURRENT=1，状态 Active。逐项指纹比对确认其他环境变量及密钥不变，运行时、内存与超时均未改变。当天 exhibition-paid:2026-12-03 的 n=4 及原 expires_at 完整保留，剩余116任务；未调用任何付费模型，未新增资源或调度。
+
+发现原运行代码与 PostgreSQL 预约 RPC 都额外封顶100，故仅将两处防御性上限改为120：yunzhu-api.mjs 及幂等迁移0003_daily_task_cap.sql。迁移只替换既有函数的一处表达式，不改表、权限、事务锁、每会话限制、并发控制、幂等逻辑或计数记录。云端代码下载备份及原 RPC 定义保存在仓库外私有目录，未写入密钥。
+
+后端7项测试通过；新增120边界测试使用本地嵌入式PostgreSQL，验证已有用量不重置、并发1、第120个可预约、第121个拒绝、相同请求不重复扣量与每会话限制。HTTP模型测试使用显式mock，不是新的真实付费验证。前端源码和Pages构建均未修改；正式网页仍使用发布源 b457615，Pages产物 b0fab98，发布前远端备份标签继续保留。线上七页只读复验结果位于忽略提交的experience/artifacts/final-release/results.json，须保留其中TLS传输限定，不声称Mac硬件或新付费全流程验收。

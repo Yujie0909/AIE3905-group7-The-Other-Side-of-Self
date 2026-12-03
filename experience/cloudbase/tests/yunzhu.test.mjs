@@ -12,7 +12,7 @@ import {Failure} from '../errors.mjs';
 const PNG='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jY1kAAAAASUVORK5CYII=';
 const spec={environment:'湖畔画室',role:'画家',activities:['绘画'],emotions:['宁静'],lifestyle:'自由',visualElements:['湖','画架'],explicitFacts:['湖畔画室'],artisticAdditions:[],uncertainties:[],questions:[],visual:Object.fromEntries(['subject','composition','environment','objects','lighting','colors','time','spatialRelations','mood'].map(k=>[k,'自然光画室'])),prompt:'A lakeside studio with an easel, natural daylight'};
 const env={YUNZHU_BASE_URL:'https://www.yunzhuhub.com/v1',YUNZHU_API_KEY:'fixture-key-not-real',YUNZHU_TEXT_MODEL:'deepseek-v4-flash-0731',YUNZHU_IMAGE_MODEL:'gemini-nano-banana-2.1',YUNZHU_IMAGE_EDIT_MODEL:'gemini-nano-banana-2.1',SESSION_SIGNING_KEY:'fixture-signing-key-not-real-1234567890',EXHIBITION_ACCESS_CODE_HASH:hash('fixture-exhibition-code'),MAINTENANCE_TOKEN:'fixture-maintenance-not-real-123456789',CLEANUP_SCHEDULE_VERIFIED:'true',CLEANUP_MODE:'on-demand-24h',AI_ENABLED:'true',AI_SYNC_VERIFIED:'true',PRIVATE_STORAGE_VERIFIED:'true',ALLOWED_ORIGINS:'https://yujie0909.github.io',CLOUDBASE_ENV_ID:'flow-space-d9gzw4xiiba0881b3',API_PATH_PREFIX:'/flow-space-api'};
-async function fixture(){const dir=await mkdtemp(join(tmpdir(),'flow-exhibition-test-')),sql=new PGlite(dir);await sql.exec('CREATE ROLE service_role;CREATE ROLE anon;CREATE ROLE authenticated;');for(const f of ['0001_core.sql','0002_exhibition.sql'])await sql.exec(await readFile(new URL('../migrations/'+f,import.meta.url),'utf8'));const rpc=async(op,payload={})=>{try{return(await sql.query('SELECT public.flow_exhibition_rpc($1,$2::jsonb) AS r',[op,JSON.stringify(payload)])).rows[0].r}catch(e){const codes={quota_exceeded:429,session_invalid:401,request_conflict:409,request_already_reserved:409,reference_not_owned:403};throw new Failure(codes[e.message]||503,e.message)}};return {dir,sql,rpc,async close(){try{await sql.close()}catch(e){if(e.message!=='PGlite is closed')throw e}await rm(dir,{recursive:true,force:true})}}}
+async function fixture(){const dir=await mkdtemp(join(tmpdir(),'flow-exhibition-test-')),sql=new PGlite(dir);await sql.exec('CREATE ROLE service_role;CREATE ROLE anon;CREATE ROLE authenticated;');for(const f of ['0001_core.sql','0002_exhibition.sql','0003_daily_task_cap.sql'])await sql.exec(await readFile(new URL('../migrations/'+f,import.meta.url),'utf8'));const rpc=async(op,payload={})=>{try{return(await sql.query('SELECT public.flow_exhibition_rpc($1,$2::jsonb) AS r',[op,JSON.stringify(payload)])).rows[0].r}catch(e){const codes={quota_exceeded:429,session_invalid:401,request_conflict:409,request_already_reserved:409,reference_not_owned:403};throw new Failure(codes[e.message]||503,e.message)}};return {dir,sql,rpc,async close(){try{await sql.close()}catch(e){if(e.message!=='PGlite is closed')throw e}await rm(dir,{recursive:true,force:true})}}}
 test('documented endpoints, explicit inline reference bytes, bounded errors and strict model/base whitelist (mock provider)',async()=>{
  const calls=[],ai=yunzhu(env,async(url,o)=>{calls.push({url,body:JSON.parse(o.body)});if(url.endsWith('completions'))return Response.json({choices:[{message:{content:JSON.stringify(spec)}}]});return Response.json({candidates:[{content:{parts:[{inlineData:{mimeType:'image/png',data:PNG}}]}}]})});
  assert.equal((await ai.plan({ideal:'湖畔画室'},new AbortController().signal)).prompt,spec.prompt);
@@ -40,7 +40,7 @@ test('HTTP end-to-end with mock models + real SQL: sessions, signed images, true
  const f=await fixture(),files=new Map(),calls={plan:0,image:0,edit:0,reflection:0};let reference;
  const ai={plan:async()=>{calls.plan++;return spec},editPlan:async()=>{calls.edit++;return {instruction:'保留构图，加入咖啡杯和书籍',revisedWorldSpec:spec}},image:async(prompt,ref)=>{calls.image++;reference=ref;return {bytes:Buffer.from(PNG,'base64'),mime:'image/png',width:1,height:1}},reflection:async()=>{calls.reflection++;return '绘画与阅读，都是你为自己保留的安静时刻。'}};
  const storage={put:async(sid,id,image)=>{files.set(id,image);return {fileId:id,mime:image.mime,width:1,height:1}},read:async a=>files.get(a.fileId),remove:async()=>{}};
- const server=createYunzhuApi(env,{rpc:f.rpc,ai,storage});await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
+ const serverEnv={...env,AI_DAILY_MAX:'120',AI_MAX_CONCURRENT:'1'};let reservedDailyMax;const server=createYunzhuApi(serverEnv,{rpc:(op,payload)=>{if(op==='reserve'){reservedDailyMax=payload.dailyMax;assert.equal(payload.concurrency,1)}return f.rpc(op,payload)},ai,storage});await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
  const post=async(path,b,token)=>{const r=await fetch(base+'/flow-space-api'+path,{method:'POST',headers:{Origin:env.ALLOWED_ORIGINS,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(b)});return {status:r.status,data:await r.json()}};
  try{
   assert.equal((await fetch(base+'/api/health')).status,200);assert.equal(calls.plan,0);
@@ -48,7 +48,7 @@ test('HTTP end-to-end with mock models + real SQL: sessions, signed images, true
   assert.equal((await fetch(base+'/api/health',{headers:{Origin:'https://evil.invalid'}})).status,403);
   assert.equal((await post('/world/generate',{},null)).status,401);
   const auth=await post('/api/session',{accessCode:'fixture-exhibition-code'});assert.equal(auth.status,200);const {sessionId,token}=auth.data;
-  const b={sessionId,idealInput:'我希望在湖畔画室绘画',requestId:randomUUID()};const world=await post('/api/world/generate',b,token);assert.equal(world.status,200);assert.equal(calls.image,1);assert.equal(world.data.fileId,undefined);assert.equal((await fetch(base+world.data.imageUrl)).status,200);
+  const b={sessionId,idealInput:'我希望在湖畔画室绘画',requestId:randomUUID()};const world=await post('/api/world/generate',b,token);assert.equal(world.status,200);assert.equal(reservedDailyMax,120);assert.equal(calls.image,1);assert.equal(world.data.fileId,undefined);assert.equal((await fetch(base+world.data.imageUrl)).status,200);
   assert.equal((await post('/api/world/generate',b,token)).status,200);assert.equal(calls.plan,1);assert.equal(calls.image,1);
   const edited=await post('/api/world/edit',{sessionId,idealInput:b.idealInput,realityInput:'喝咖啡和读书',referenceImageId:world.data.imageId,requestId:randomUUID()},token);assert.equal(edited.status,200);assert.equal(reference.bytes.toString('base64'),PNG);assert.equal(calls.edit,1);
   const reflected=await post('/api/reflection/generate',{sessionId,idealInput:b.idealInput,realityInput:'喝咖啡和读书',worldImageId:world.data.imageId,editedImageId:edited.data.imageId,requestId:randomUUID()},token);assert.equal(reflected.status,200);
@@ -56,8 +56,31 @@ test('HTTP end-to-end with mock models + real SQL: sessions, signed images, true
   const share={sessionId,submissionId:randomUUID(),text:'绘画让我平静',consent:true};const saved=await post('/api/reflections',share,token);assert.equal(saved.data.saved,true);assert.equal(saved.data.status,'pending');assert.equal((await post('/api/reflections',share,token)).data.replayed,true);
   assert.equal((await post('/api/reflections',{...share,text:'微信12345678901'},token)).status,422);
   assert.equal((await fetch(base+world.data.imageUrl.replace('signature=','signature=bad'))).status,401);
-  const before=calls.plan;env.AI_ENABLED='false';assert.equal((await post('/api/world/generate',{...b,requestId:randomUUID()},token)).data.error,'ai_disabled');assert.equal(calls.plan,before);env.AI_ENABLED='true';
+  const before=calls.plan;serverEnv.AI_ENABLED='false';assert.equal((await post('/api/world/generate',{...b,requestId:randomUUID()},token)).data.error,'ai_disabled');assert.equal(calls.plan,before);
  }finally{await server.stopCloud();await f.close()}
+});
+test('120-task ceiling preserves usage, single concurrency, per-session limits and replay protection (embedded PostgreSQL)',async()=>{
+ const f=await fixture();try{
+  const sid=randomUUID(),other=randomUUID(),third=randomUUID(),rid=randomUUID();await f.rpc('session',{id:sid});await f.rpc('session',{id:other});await f.rpc('session',{id:third});
+  const bucket=(await f.sql.query("SELECT 'exhibition-paid:'||to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD') AS bucket")).rows[0].bucket;
+  await f.sql.query('INSERT INTO flow_api_limits(bucket,n,expires_at) VALUES($1,118,$2)',[bucket,Date.now()+86400000]);
+  const migration=await readFile(new URL('../migrations/0003_daily_task_cap.sql',import.meta.url),'utf8');await f.sql.exec(migration);
+  const count=async()=>(await f.sql.query('SELECT n FROM flow_api_limits WHERE bucket=$1',[bucket])).rows[0].n;
+  assert.equal(await count(),118);
+  const reservation={sessionId:sid,requestId:rid,kind:'world',hash:hash('last-budget-slot'),concurrency:1,dailyMax:120};
+  await f.rpc('reserve',reservation);assert.equal(await count(),119);
+  await assert.rejects(f.rpc('reserve',reservation),e=>e.code==='request_already_reserved');
+  await assert.rejects(f.rpc('reserve',{...reservation,sessionId:other,requestId:randomUUID()}),e=>e.code==='quota_exceeded');
+  await f.rpc('finish',{sessionId:sid,requestId:rid,status:'complete',result:{}});
+  assert.equal((await f.rpc('reserve',reservation)).cached,true);
+  await assert.rejects(f.rpc('reserve',{...reservation,requestId:randomUUID()}),e=>e.code==='quota_exceeded');
+  assert.equal(await count(),119);
+  const last={...reservation,sessionId:other,requestId:randomUUID()};await f.rpc('reserve',last);assert.equal(await count(),120);
+  await f.rpc('finish',{sessionId:other,requestId:last.requestId,status:'complete',result:{}});
+  // The database retains the 120 ceiling even if a caller supplies a larger cap.
+  await assert.rejects(f.rpc('reserve',{...reservation,sessionId:third,requestId:randomUUID(),dailyMax:121}),e=>e.code==='quota_exceeded');
+  assert.equal(await count(),120);assert.equal((await f.sql.query('SELECT count(*)::int AS n FROM flow_exhibition_jobs')).rows[0].n,2);
+ }finally{await f.close()}
 });
 test('expiry cleanup cannot reset daily paid quotas or erase uncertain reservations (embedded PostgreSQL)',async()=>{
  const f=await fixture();try{

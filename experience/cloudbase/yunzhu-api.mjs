@@ -46,7 +46,7 @@ export function createYunzhuApi(env=process.env,{rpc,ai=yunzhu(env),storage=priv
    let reference;
    if(kind==='edit'){input.referenceImageId=id(b.referenceImageId);reference=await store('asset',{sessionId:v.id,imageId:input.referenceImageId});if(reference.referenceImageId)fail(400,'reference_must_be_original_world')}
    if(kind==='reflection'){input.worldImageId=id(b.worldImageId);input.editedImageId=id(b.editedImageId);input.worldSpec=(await store('asset',{sessionId:v.id,imageId:input.worldImageId})).worldSpec;const edited=await store('asset',{sessionId:v.id,imageId:input.editedImageId});if(edited.referenceImageId!==input.worldImageId)fail(400,'image_pair_mismatch');input.revisedWorldSpec=edited.revisedWorldSpec}
-   const r=await store('reserve',{sessionId:v.id,requestId:rid,kind,hash:hash(JSON.stringify(input)),concurrency:Math.min(4,Math.max(1,Number(env.AI_MAX_CONCURRENT)||2)),dailyMax:Math.min(100,Math.max(1,Number(env.AI_DAILY_MAX)||20))});
+   const r=await store('reserve',{sessionId:v.id,requestId:rid,kind,hash:hash(JSON.stringify(input)),concurrency:Math.min(4,Math.max(1,Number(env.AI_MAX_CONCURRENT)||2)),dailyMax:Math.min(120,Math.max(1,Number(env.AI_DAILY_MAX)||20))});
    if(r.cached)return send({...outward(r.result),cached:true});
    let phase='text',preparedAsset=null;
    try{
