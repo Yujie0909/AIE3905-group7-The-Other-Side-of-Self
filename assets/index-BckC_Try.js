@@ -1,2 +1,2 @@
 // static-recovery-entry
-import "./index-gp3uj7Qm.js";
+import "./index-B6cUr5fd.js";
