@@ -1,7 +1,7 @@
 import type {Authorization,GeneratedImage,GeneratedReflection} from './api';
 import {createSession,habits,type ExperienceSession} from './session.ts';
 export type TaskState='pending'|'unknown'|'failed'|'complete'|'skipped';
-export type Task<T>={requestId:string;state:TaskState;error?:string;result?:T};
+export type Task<T>={requestId:string;state:TaskState;error?:string;canRetry?:boolean;diagnostic?:{code?:string;phase?:string;executionExpired?:boolean};result?:T};
 export interface AIExperience {auth:Authorization|null;world?:Task<GeneratedImage>;edit?:Task<GeneratedImage>;reflection?:Task<GeneratedReflection>;idealInput:string;realityInput:string;share?:{submissionId:string;text:string;state:'pending'|'unknown'|'saved';status?:'pending'|'published'|'hidden'};keywords:string[];furthest:number;staticBrowse:boolean}
 export interface Experience {session:ExperienceSession;ai:AIExperience}
 export const emptyAI=():AIExperience=>({auth:null,idealInput:'',realityInput:'',keywords:[],furthest:1,staticBrowse:false});

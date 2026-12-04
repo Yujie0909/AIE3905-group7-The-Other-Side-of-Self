@@ -679,3 +679,38 @@ Mac最少操作见experience/docs/AI-FRONTEND.md：正式站刷新→首次语�
 发现规划超时会把从未启动的图片任务永久占为unknown：现只对已经终止的text阶段记failed，保留计数、幂等和billingUnknown；后续图片阶段未知保护不变。文本30秒调整45秒，图片100/函数180秒不变。仅将本轮已确认的合成测试edit记录条件更新failed（会话+请求ID+phase=text+unknown+error精确匹配），未删除、重置任何用量或用户数据；没有重发它。后端11测试通过，含预算不退/同ID不能重发/不占未启动图片名额。四桌面七页与编辑失败、断网、跳过迟到回归通过；客户端未改。
 
 本轮真实第三页/第五页明确标记原图降级的浏览器截图：experience/artifacts/style-real；page03-before-after为上轮真实A与本轮真实A并排，不是本轮A/B。page03-actual-prompt.txt重建确定性实际发送的A提示词；page05-template-only.txt只是模板，本轮未发送图片编辑Prompt。不能声称已完成第五页新风格/连续性真实验收。CloudBase code-only更新保持所有变量；正式Pages仍需按本轮执行结果确认，回滚标签before-style-main/pages-20261204已保留。
+
+## 19. 任务执行租约与独立体验恢复（2026-12-04，待恢复CLI授权）
+
+本轮用户授权必要前后端/SQL修复、实际迁移、部署和Pages发布，模拟测试通过后最多一次标准真实完整体验（通常3文本+2图），不得额外付费重试。当前分支codex/task-lifecycle-recovery，基线9ac1716。当前没有执行云端数据库修改、后端部署、真实付费测试或Pages覆盖，付费调用0。
+
+云端阻碍已证实：已配置XDG_CONFIG_HOME的官方CloudBase CLI返回“No valid identity information, will automatically open authorization page for you.”并等待设备授权。公开Health真实HTTP200；GitHub Pages当前仍built/0ab7bdb（源9ac1716）。CLI读任务/配置未成功，不能将上一轮11用量或历史失败信息当成本轮现状。已发起官方login --flow device，并向用户请求设备授权；凭证输出只保存在仓库外/workspace/.private/lifecycle-device-login.out和.err，不输出/提交密钥。设备码会过期；接续先核实CLI登录，必要时新建官方设备授权，不使用历史明文API密钥绕过。
+
+已实现：
+- 增量0004_task_lifecycle.sql：原180秒函数+60秒缓冲=240秒执行租约，stage/updated_at/lease_expires_at；只计仍有效pending/unknown，历史uncertain仅审计不占执行位。会话/预约/状态查询时按需结束失效租约，保留unknown计费信息/结果/原已用计数。不退款、不删除感想、不自动重发旧ID。当前实际Runtime须经CLI检查180秒才可应用/部署。
+- stage写入text/image/storage；存储上传结果未知时可通过原ID验证真实对象后recover_storage，不重新生成。云函数既有环境变量保护代码保留。cli-code-update.mjs新增迁移前置检查：未部署lease/recover_storage的RPC时拒绝上传新代码，不能绕过该检查。
+- planning-recovery.mjs：严格整段JSON/代码块JSON解析、确定性非核心字段缺省、等价类型规范化；有效用户输入可在文本规划失败后直接构建风格提示词。图片仍最多请求一次，编辑仍需原图；鉴权/余额/模型权限错误不降级继续付费。编辑文本只需instruction，不重复整个场景JSON，减少超时。保持45/100/180秒预算，不盲目延长。
+- 页面刷新明确选择继续/新体验，新的体验清理旧输入/图片/任务/凭证并重新授权；继续只查询原ID。始终可主动开启新体验。确认未预约的execution_busy允许用户手动重试同一requestId；其他未知结果不自动重发。错误诊断仅含受限code/phase/requestId。
+
+验证：后端14项、前端13项、tsc/Vite构建与verify-ai-build通过；四桌面1920x1080/1440x900/1536x864/1280x800七页mock、既有13项异常/窄屏、失败429/502/503/504/断网/跳过迟到、lifecycle-browser.py新会话与刷新区别、lifecycle-busy.py尚未受理手动同ID重试均通过。存储恢复、租约不提前释放、历史审计不阻新预约、120预算与费用不清空均用嵌入PostgreSQL隔离验证。不是云端已迁移或真实模型已成功。
+
+接续顺序：
+1. 官方CLI授权成功后运行/workspace/.private/lifecycle-cloud.cjs inspect，备份现有RPC/计数指纹并取得真实最近任务/配置证据（函数必须Timeout180）。当前脚本未成功，尚无有效baseline文件，不能直接migrate。
+2. 复核SQL真实历史记录及环境120/1，按created_at与租约处理，运行同脚本migrate；它执行0004并比较所有paid计数不变、验证实际RPC含lease及120。不得直接清空任务或旧uncertain审计。
+3. 重新npm --prefix experience/cloudbase run package，使用现有deploy:code，保持所有云变量不变；检查HTTP/CORS与配置。新脚本会先核验迁移。
+4. 复用私有单次测试账本脚本格式，但使用新的独立lifecycle测试账本，禁止重发style/fullscreen旧付费任务。全部mock已通过；授权本轮最多新完整一轮，失败不盲目重试，真实图片+截图须区分mock。
+5. 云端必要验证通过后，按用户授权合并/更新main，运行既有experience/scripts/deploy-pages.sh，验实际source-commit、Health、七页及产物，原生产保持不变直到这一步。
+
+本轮部署ZIP：experience/artifacts/cloudbase/flow-space-api-yunzhu.zip（忽略提交，含新代码/迁移、无Secret）；仅本地打包，不代表云端更新。所有有效代码和新增测试需保留，勿reset/clean。
+
+## 20. 租约修复的真实云端验证（2026-12-04，授权已恢复）
+
+用户重新授权官方CLI后，实际检查flow-space-api为HTTP/Nodejs20.19/180秒，AI_DAILY_MAX=120、AI_MAX_CONCURRENT=1。最近任务证据：world …0423fc89于11:35因invalid_model_json/text失败，world …9934dd78于11:32因invalid_model_schema/text失败；edit …62e0d75d存在provider_outcome_unknown/text。另有成功world。检查时pending/unknown与uncertain审计均0，**不能把本次失败归因为已经证实的历史占锁**；永久计数是已确认的设计隐患。本轮未购买日志服务。
+
+0004_task_lifecycle.sql已通过官方CLI真正执行；实际RPC验证含lease_expires_at>t、cap120、active=0、retained_audits=0。所有迁移前后paid计数逐项相等（12-03保留11、12-04原6）。没有清空任务/成功图片/感想，也没有手动重发旧ID。本次无待强制释放的旧占位，今后超期占位在会话/预约/状态查询时自动结束。部署脚本先核验RPC迁移，再code-only更新原函数，返回Active、variablesPreserved=true；无新增云资源。
+
+再次完成本地构建、安全审计与14项后端/13项前端测试。独立体验与手动未预约重试用lifecycle-browser.py/lifecycle-busy.py验证；四桌面七页、既有13异常/窄屏、编辑失败429/502/503/504/断网/迟到跳过均通过。测试断言已随具体错误提示更新，未隐藏错误。
+
+本轮唯一真实完整体验直接经Chromium前端驱动新CloudBase API：world200/27111ms，edit200/25988ms，reflection200/6381ms。三逻辑任务，标准3文本+2图，没有付费重试、没有公开测试感想。两图1376x768，edit返回的referenceImageId与本轮world.imageId一致；本轮world规划未启用fallback。浏览器验证两页全屏、真实寄语、Page07个人预览以及退出清空状态。私有账本/workspace/.private/lifecycle-live-ledger.json，含token绝不提交。公开安全摘要与实际截图在experience/artifacts/lifecycle-real/results.json和page03/05/06/07-real.png（忽略提交）；真实HTTPS由保持证书和主机名校验的requests传递到Chromium，仍不声称修复了Chromium本身代理CA问题。
+
+真实测试后数据库active=0、当日用量9/120（剩111）；原6增加恰好本轮3，历史12-03计数不变。复用旧函数、网关、模型、存储和数据；未新增服务/调度。当前代码即将按授权合并并运行原deploy-pages.sh；最终PR号、main/Pages提交和source-commit以实际执行与最终回复为准，不能仅凭本节声明正式Pages已更新。before-lifecycle-main/pages-20261204回滚标签已建立。

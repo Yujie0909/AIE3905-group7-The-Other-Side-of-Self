@@ -90,3 +90,9 @@ ZIP：`experience/artifacts/cloudbase/flow-space-api-yunzhu.zip`。`npm run depl
 `scene-direction.mjs` 保存用户两张内嵌参考图的版本化文字视觉规范（cinematic-lived-world-v1）。当前没有可读取的原始参考PNG文件；公开模型文档未确认多图参考，不假装已上传参考图二进制。使用已验证的单主图模式：第三页采用参考1提炼的写实风格，用户/结构化计划决定地点；第五页必须上传本会话实际原图，参考2的生活化风格仅作为文本约束，新增物件须符合实际习惯。图片结果记录imagePromptVersion。
 
 最终图片提示词在worldImagePrompt/editedImagePrompt构建，直接用于ai.image，不仅用于文本规划。规划请求采用相同方向与严格结构模板。文本等待上限45秒，图片100秒，云函数原180秒保持不变。已终止的文本规划不可能再启动图片请求：记failed但保留每日消耗、会话一次和原ID防重，billingUnknown仍保留；图片/存储阶段未知仍记unknown且保留并发保护。
+
+### 任务生命周期迁移（待实际部署）
+
+先执行0004_task_lifecycle.sql，再部署新函数。既有180秒执行上限采用240秒有限租约；计费unknown与执行占位分离，过期占位按需释放，不返还费用、不重发原任务。新增stage与recover_storage仅由后端调用；状态响应仅公开当前会话的脱敏诊断。未受理的execution_busy可手动原ID重试，已预约请求仍只查状态。部署脚本拒绝在旧RPC上发布新代码。
+
+0004已于2026-12-04在既有云数据库执行并验证；新版原函数已部署Active，120/1及所有环境变量保留。真实浏览器标准三任务均200，无付费重试。错误诊断补充具体规划格式/JSON、存储和状态服务提示，避免所有失败显示同一文案。额度与任务状态证据见BACKEND_HANDOVER第20节。
