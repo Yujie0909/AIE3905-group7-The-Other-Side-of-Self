@@ -702,3 +702,15 @@ Mac最少操作见experience/docs/AI-FRONTEND.md：正式站刷新→首次语�
 5. 云端必要验证通过后，按用户授权合并/更新main，运行既有experience/scripts/deploy-pages.sh，验实际source-commit、Health、七页及产物，原生产保持不变直到这一步。
 
 本轮部署ZIP：experience/artifacts/cloudbase/flow-space-api-yunzhu.zip（忽略提交，含新代码/迁移、无Secret）；仅本地打包，不代表云端更新。所有有效代码和新增测试需保留，勿reset/clean。
+
+## 20. 租约修复的真实云端验证（2026-12-04，授权已恢复）
+
+用户重新授权官方CLI后，实际检查flow-space-api为HTTP/Nodejs20.19/180秒，AI_DAILY_MAX=120、AI_MAX_CONCURRENT=1。最近任务证据：world …0423fc89于11:35因invalid_model_json/text失败，world …9934dd78于11:32因invalid_model_schema/text失败；edit …62e0d75d存在provider_outcome_unknown/text。另有成功world。检查时pending/unknown与uncertain审计均0，**不能把本次失败归因为已经证实的历史占锁**；永久计数是已确认的设计隐患。本轮未购买日志服务。
+
+0004_task_lifecycle.sql已通过官方CLI真正执行；实际RPC验证含lease_expires_at>t、cap120、active=0、retained_audits=0。所有迁移前后paid计数逐项相等（12-03保留11、12-04原6）。没有清空任务/成功图片/感想，也没有手动重发旧ID。本次无待强制释放的旧占位，今后超期占位在会话/预约/状态查询时自动结束。部署脚本先核验RPC迁移，再code-only更新原函数，返回Active、variablesPreserved=true；无新增云资源。
+
+再次完成本地构建、安全审计与14项后端/13项前端测试。独立体验与手动未预约重试用lifecycle-browser.py/lifecycle-busy.py验证；四桌面七页、既有13异常/窄屏、编辑失败429/502/503/504/断网/迟到跳过均通过。测试断言已随具体错误提示更新，未隐藏错误。
+
+本轮唯一真实完整体验直接经Chromium前端驱动新CloudBase API：world200/27111ms，edit200/25988ms，reflection200/6381ms。三逻辑任务，标准3文本+2图，没有付费重试、没有公开测试感想。两图1376x768，edit返回的referenceImageId与本轮world.imageId一致；本轮world规划未启用fallback。浏览器验证两页全屏、真实寄语、Page07个人预览以及退出清空状态。私有账本/workspace/.private/lifecycle-live-ledger.json，含token绝不提交。公开安全摘要与实际截图在experience/artifacts/lifecycle-real/results.json和page03/05/06/07-real.png（忽略提交）；真实HTTPS由保持证书和主机名校验的requests传递到Chromium，仍不声称修复了Chromium本身代理CA问题。
+
+真实测试后数据库active=0、当日用量9/120（剩111）；原6增加恰好本轮3，历史12-03计数不变。复用旧函数、网关、模型、存储和数据；未新增服务/调度。当前代码即将按授权合并并运行原deploy-pages.sh；最终PR号、main/Pages提交和source-commit以实际执行与最终回复为准，不能仅凭本节声明正式Pages已更新。before-lifecycle-main/pages-20261204回滚标签已建立。

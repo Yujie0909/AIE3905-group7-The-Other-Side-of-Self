@@ -94,3 +94,5 @@ ZIP：`experience/artifacts/cloudbase/flow-space-api-yunzhu.zip`。`npm run depl
 ### 任务生命周期迁移（待实际部署）
 
 先执行0004_task_lifecycle.sql，再部署新函数。既有180秒执行上限采用240秒有限租约；计费unknown与执行占位分离，过期占位按需释放，不返还费用、不重发原任务。新增stage与recover_storage仅由后端调用；状态响应仅公开当前会话的脱敏诊断。未受理的execution_busy可手动原ID重试，已预约请求仍只查状态。部署脚本拒绝在旧RPC上发布新代码。
+
+0004已于2026-12-04在既有云数据库执行并验证；新版原函数已部署Active，120/1及所有环境变量保留。真实浏览器标准三任务均200，无付费重试。错误诊断补充具体规划格式/JSON、存储和状态服务提示，避免所有失败显示同一文案。额度与任务状态证据见BACKEND_HANDOVER第20节。
